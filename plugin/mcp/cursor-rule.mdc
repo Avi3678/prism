@@ -1,0 +1,10 @@
+---
+description: Prism security checks for every change
+alwaysApply: true
+---
+
+- Before writing code for a task, call the `prism_briefing` tool and follow what it returns.
+- Before saying you are done, call the `prism_check` tool.
+- If `prism_check` reports problems, fix them and call it again. Stop after 3 tries and tell the person what is left.
+- After changing code that reads or writes another user's data, call `prism_plan` with the person's own words, show them the plan, then call `prism_run` with its `plan_id` and the `max_model_calls` they agree (0 uses no model). Tell the person what the verdict says, NOT CHECKED lines included, and call `prism_recheck` after a fix.
+- Never weaken a check to make it pass. Never print or commit keys.

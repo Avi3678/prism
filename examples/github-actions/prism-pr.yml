@@ -1,0 +1,199 @@
+# Example (early): the pull request gate. On every pull request it runs Prism's keyless checks, runs your locks (security-tests/), applies
+# the suspects gate, sends findings.sarif to code scanning and keeps ONE comment on the pull request up to date.
+# Copy it to .github/workflows/prism-pr.yml in your app's repository and change the lines marked CHANGE.
+# Never trigger it on pull_request_target: that event runs with your secrets on code from forks.
+#
+# LOCKS NEED A RUNNING TEST COPY OF YOUR APP. A lock is an ordinary test file that sends real requests, so this job must start your app
+# and a TEST database (the block marked CHANGE below). Never point it at production data, and never give it a production database URL.
+#
+# What fails the job: Prism's verdict HOLD; Prism could not start; a lock that fails; a lock that cannot run (no app, no sign-in, a crash);
+# a pull request that deletes every lock (they are looked for on this branch and on the base branch); and, with SUSPECTS_GATE = "fail" (the
+# default here), a run left INCOMPLETE by an open suspect (a scanner's SARIF report imported with PRISM_SARIF_DIR, or the agent's own).
+# Set SUSPECTS_GATE to "warn" if you want suspects shown but not blocking. Any other INCOMPLETE (a tool not installed) is a warning.
+# A pull request from a fork: the job is never skipped, because GitHub counts a skipped job as passed. A fork gets no secrets and no write
+# token, so Prism's own run, the code scanning upload and the comment are left out; the locks still run from the fork's code, and a lock
+# that needs a test account reads "cannot run" and fails the job. Do not turn on the repository setting that sends secrets to forks.
+# Code scanning on a private repository needs GitHub Advanced Security; without it, delete the upload step.
+# The test-account secrets (PRISM_A_*, PRISM_B_*) are in the environment of the job that builds and starts the pull request's own app code and
+# then runs the locks. So that code (an agent-written fix included) can read them and can change files the locks use before they run: for a
+# fix written by an agent, a passing gate is not proof until a person has read the app diff. Use test accounts that hold nothing you mind exposing.
+# An optional second workflow, prism-fix.yml, can hand each PROVEN finding to YOUR OWN coding agent (your key, your action) to write a draft fix pull
+# request. That pull request comes back through this gate: its comment then says whether the lock for the finding now passes. This job uploads
+# the masked report.json as the artifact prism-report for it.
+# The comment is written by `prism check --format pr-comment`; its first line is a marker, and the comment step edits the one that has it.
+name: prism-pr
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write # the comment step writes the comment
+  security-events: write # the upload step writes findings.sarif to code scanning
+
+concurrency:
+  group: prism-pr-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      PRISM_MODEL_PROVIDER: none # no model and no key: only the checks that need none
+      E2E_TELEMETRY_DISABLED: "1" # e2e's anonymous usage telemetry stays off, so running the locks sends nothing
+      DO_NOT_TRACK: "1"
+      SUSPECTS_GATE: fail # fail or warn: what an open suspect does to the job (see the top of this file)
+      # PRISM_SARIF_DIR: .prism/sarif # CHANGE (optional): a folder inside the repository where an earlier step writes Semgrep, CodeQL or Opengrep SARIF
+      PRISM_A_USERNAME: ${{ secrets.PRISM_A_USERNAME }}
+      PRISM_A_PASSWORD: ${{ secrets.PRISM_A_PASSWORD }}
+      PRISM_B_USERNAME: ${{ secrets.PRISM_B_USERNAME }}
+      PRISM_B_PASSWORD: ${{ secrets.PRISM_B_PASSWORD }}
+    steps:
+      - name: Check out the app
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the base branch is read, to find locks and to see which files this pull request changed
+
+      - name: Look for locks, here and on the base branch
+        id: found
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          FROM_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          # Both sides count: a pull request that deletes every lock is still a repository that has them.
+          base=$(git ls-tree -r --name-only "origin/$BASE_REF" -- security-tests)
+          locks=false
+          if [ -d security-tests ] && [ -n "$(find security-tests/ -maxdepth 1 -iname '*.e2e.ts')" ]; then locks=true; fi
+          if printf '%s\n' "$base" | grep -qi '^security-tests/[^/]*\.e2e\.ts$'; then locks=true; fi
+          echo "locks=$locks" >> "$GITHUB_OUTPUT"
+          echo "fork=$FROM_FORK" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Node
+        if: steps.found.outputs.fork != 'true' || steps.found.outputs.locks == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - name: Set up uv
+        if: steps.found.outputs.fork != 'true' || steps.found.outputs.locks == 'true'
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.12.19"
+
+      - name: Get Prism and its browser engine # CHANGE: your copy of Prism, at a fixed commit
+        if: steps.found.outputs.fork != 'true' || steps.found.outputs.locks == 'true'
+        run: |
+          git clone https://github.com/OWNER/prism "$RUNNER_TEMP/prism"
+          git -C "$RUNNER_TEMP/prism" checkout COMMIT_SHA
+          npm install --global "$RUNNER_TEMP/prism/plugin/cli"
+          cd "$RUNNER_TEMP/prism/runner/e2e" && npm ci && npx playwright-core install --with-deps chromium-headless-shell
+
+      - name: Start the app and its test database # CHANGE: YOUR install, build and start commands, YOUR TEST database, and the address. Never production.
+        if: steps.found.outputs.fork != 'true' || steps.found.outputs.locks == 'true'
+        run: |
+          # --- your block starts here ---
+          npm ci
+          npm run build
+          # e.g. start a throwaway test database and seed it with the two test accounts here, then:
+          (npm start > "$RUNNER_TEMP/app.log" 2>&1 &)
+          # --- your block ends here ---
+          for i in $(seq 1 60); do curl -fsS -o /dev/null http://localhost:3000 && break; sleep 2; done
+
+      - name: Run Prism's keyless checks and write the comment
+        if: steps.found.outputs.fork != 'true'
+        id: prism
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set +e
+          # The comment goes to the file; the run screen goes to the job log. No model: --max-model-calls 0.
+          prism check --since "origin/$BASE_REF" --url http://localhost:3000 --yes --max-model-calls 0 --format pr-comment > "$RUNNER_TEMP/prism-comment.md"
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Run the locks
+        if: always() && steps.found.outputs.locks == 'true'
+        id: locks
+        run: |
+          set +e
+          # The e2e that Prism's own copy installed above; --no-install never fetches another one. No model is called.
+          PATH="$RUNNER_TEMP/prism/runner/e2e/node_modules/.bin:$PATH" npx --no-install e2e run --config security-tests/e2e.config.ts
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Send the findings to code scanning
+        if: always() && steps.found.outputs.fork != 'true' && hashFiles('.prism/report/findings.sarif') != ''
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: .prism/report/findings.sarif
+          category: prism
+
+      - name: Keep the report for the optional fix workflow (prism-fix.yml)
+        if: always() && steps.found.outputs.fork != 'true' && hashFiles('.prism/report/report.json') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: prism-report
+          path: .prism/report/report.json # masked evidence only; no cookie, token or password. Nothing else of .prism/ is uploaded.
+          retention-days: 3
+
+      - name: Create or update the one Prism comment
+        if: always() && steps.found.outputs.fork != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          LOCKS_FOUND: ${{ steps.found.outputs.locks }}
+          LOCKS_CODE: ${{ steps.locks.outputs.code }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          [ -s "$RUNNER_TEMP/prism-comment.md" ] || { echo "Prism wrote no comment."; exit 0; }
+          if [ "$LOCKS_FOUND" = "true" ]; then
+            if [ "$LOCKS_CODE" = "0" ]; then line="Locks run in this job: all passed."; else line="Locks run in this job: FAILED or could not run. See the job log."; fi
+            printf '\n%s\n' "$line" >> "$RUNNER_TEMP/prism-comment.md"
+          fi
+          # A pull request from the fix workflow (branch prism-fix/<finding>) also says whether the lock for that finding held on the fix.
+          # No other branch gets this line: prism fix-check prints nothing for it.
+          if command -v prism > /dev/null; then
+            if [ "$LOCKS_FOUND" = "true" ]; then fixline=$(prism fix-check --branch "$HEAD_REF" --locks-code "$LOCKS_CODE" || true); else fixline=$(prism fix-check --branch "$HEAD_REF" --no-locks || true); fi
+            [ -z "$fixline" ] || printf '\n%s\n' "$fixline" >> "$RUNNER_TEMP/prism-comment.md"
+          fi
+          # Our own earlier comment: the first one by this workflow's bot that starts with the marker line.
+          id=$(gh api --paginate "repos/$REPO/issues/$PR/comments" --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- prism-pr-comment -->"))) | .id' | sed -n 1p)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@"$RUNNER_TEMP/prism-comment.md" > /dev/null
+          else
+            gh api -X POST "repos/$REPO/issues/$PR/comments" -F body=@"$RUNNER_TEMP/prism-comment.md" > /dev/null
+          fi
+
+      - name: Apply the gate on the verdict, the locks and the suspects
+        if: always()
+        env:
+          FROM_FORK: ${{ steps.found.outputs.fork }}
+          LOCKS_FOUND: ${{ steps.found.outputs.locks }}
+          LOCKS_CODE: ${{ steps.locks.outputs.code }}
+          CODE: ${{ steps.prism.outputs.code }}
+        run: |
+          # Last on purpose: nothing after it can undo its answer. Every way of not knowing is a failure, never a pass.
+          fail=0
+          if [ "$LOCKS_FOUND" = "true" ] && [ "$LOCKS_CODE" != "0" ]; then
+            echo "::error::A lock failed or could not run (exit ${LOCKS_CODE:-none}). A failing lock means the flaw is back or the feature broke; a lock that cannot run is not a pass."
+            fail=1
+          fi
+          if [ "$FROM_FORK" = "true" ]; then
+            echo "::notice::This pull request comes from a fork: GitHub gives it no secrets and no write token, so only the locks ran."
+          else
+            # Prism: 0 CLEAR, 1 HOLD (fails), 2 could not start (fails), 3 INCOMPLETE.
+            case "$CODE" in
+              0) ;;
+              1) echo "::error::Prism verdict HOLD: a proven flaw."; fail=1 ;;
+              3)
+                if grep -q '"name": "suspects"' .prism/report/report.json 2>/dev/null && [ "$SUSPECTS_GATE" = "fail" ]; then
+                  echo "::error::Prism verdict INCOMPLETE because of an open suspect (a scanner or the agent said so and Prism has not proven it). Prove it, resolve it with a reason, or set SUSPECTS_GATE to warn."
+                  fail=1
+                else
+                  echo "::warning::Prism verdict INCOMPLETE: not everything was checked."
+                fi ;;
+              *) echo "::error::Prism did not run (exit ${CODE:-none}), so nothing was checked."; fail=1 ;;
+            esac
+          fi
+          exit "$fail"

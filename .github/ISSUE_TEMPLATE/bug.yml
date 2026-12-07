@@ -1,0 +1,75 @@
+name: Bug report
+description: Something the prism command, the traps runtime, the MCP server or a workflow does that it should not.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security problems go through the Security tab (Report a vulnerability), never here. See SECURITY.md.
+
+        **A reproduction is required.** A report without steps that show the bug on the bundled sample apps or on a public repository may be closed.
+
+        This issue is public. Do not paste keys, passwords, `PRISM_TRAPS_SECRET`, honey values or customer data.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead. Paste the verdict or the PASS, FAIL and NOT CHECKED lines if there were any.
+    validations:
+      required: true
+  - type: input
+    id: repro
+    attributes:
+      label: Reproduction
+      description: A public repository with the smallest app that shows the bug, or the name of a sample app in examples/ (invoices-app, next-app).
+      placeholder: https://github.com/you/prism-repro, or examples/invoices-app
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The exact commands, in order, and the exit code of the last one.
+      placeholder: |
+        1. prism traps plan
+        2. prism traps install
+        3. prism traps verify (exit code 1, expected 0)
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: prism doctor --json
+      description: Paste its output. It holds names, never values.
+      render: json
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Where
+      options:
+        - Traps (plan, install, verify, lock, alerts)
+        - Traps runtime (Node)
+        - Traps runtime (Python)
+        - Attacks and the verdict
+        - Fix briefs, locks and saved exploits
+        - MCP server or prism setup
+        - Claude Code plugin
+        - GitHub Actions example
+        - Docs
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Prism version or commit
+      placeholder: "0.2.0, or the commit you installed from"
+    validations:
+      required: true
+  - type: input
+    id: agent
+    attributes:
+      label: Coding agent and model, if one was involved
+      placeholder: "Claude Code with your model, Codex, Cursor, none"

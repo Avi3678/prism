@@ -1,0 +1,17 @@
+# Added by Prism (2026). Copyright 2026 Prism AI. Licensed under the Apache License, Version 2.0.
+# For the go.mod in this folder only: copied source of a Go program that Prism never builds and the npm package leaves out.
+# One entry per advisory known on 2026-11-30, by its id. There is no PackageOverrides here on purpose: it would also hide advisories
+# published later. A new advisory, for these packages too, is reported. scanner/tests/test_vendor_osv.py holds every entry to a
+# package and version that the lockfile still has, so remove an entry when its package is upgraded.
+
+[[IgnoredVulns]]
+id = "GO-2026-5024"
+reason = "golang.org/x/sys 0.36.0: fixed in 0.44.0; Prism never builds or ships this program"
+
+[[IgnoredVulns]]
+id = "GO-2026-5970"
+reason = "golang.org/x/text 0.3.8: fixed in 0.39.0; Prism never builds or ships this program"
+
+[[IgnoredVulns]]
+id = "GO-2026-6629"
+reason = "golang.org/x/text 0.3.8: fixed in 0.41.0; Prism never builds or ships this program"

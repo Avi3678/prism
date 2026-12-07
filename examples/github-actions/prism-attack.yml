@@ -1,0 +1,137 @@
+# Example: run prism attack on every pull request, show the verdict in the job summary and send the findings to GitHub code scanning.
+# Copy it to .github/workflows/prism-attack.yml in your app's repository and change the lines marked CHANGE.
+# Never trigger it on pull_request_target: that event runs with your secrets on code from forks.
+# Saved exploits (files in exploits/): when the repository has any, on this branch or on the base branch, the last step replays them by
+# themselves and passes only when every one was replayed and blocked again. NOT CHECKED, a working exploit and a Prism that could not
+# run all fail the job. They are replayed twice in such a run (also by the step above it), and a chat exploit costs your model each time.
+# A pull request from a fork: the job is never skipped, because GitHub counts a skipped job as passed. With no saved exploit it does
+# nothing more than look, so your app and Prism do not run. With saved exploits it starts the app from the fork's code and replays them with
+# no secrets, so an exploit that needs a test account reads NOT CHECKED and the job fails. Do not turn on the repository setting that
+# sends secrets or a write token to workflows from forks. A change that deletes every saved exploit fails here and needs a person to merge it.
+# Code scanning on a private repository needs GitHub Advanced Security; without it, delete the upload step and keep the job summary.
+name: prism-attack
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  security-events: write # the upload step writes the findings to code scanning
+
+concurrency:
+  group: prism-attack-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  attack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      PRISM_MODEL_PROVIDER: none # the crawl: no model and no key. For a model-driven run, see docs/self-host.md
+      PRISM_A_USERNAME: ${{ secrets.PRISM_A_USERNAME }}
+      PRISM_A_PASSWORD: ${{ secrets.PRISM_A_PASSWORD }}
+      PRISM_B_USERNAME: ${{ secrets.PRISM_B_USERNAME }}
+      PRISM_B_PASSWORD: ${{ secrets.PRISM_B_PASSWORD }}
+    steps:
+      - name: Check out the app
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the base branch is read, to find saved exploits and name deleted ones
+
+      - name: Look for saved exploits, here and on the base branch
+        id: saved
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          FROM_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          # Both sides count: a pull request that deletes every exploit file is still a repository that has them.
+          base=$(git ls-tree -r --name-only "origin/$BASE_REF" -- exploits)
+          found=false
+          if [ -d exploits ] && [ -n "$(find exploits/ -maxdepth 1 -iname '*.json')" ]; then found=true; fi
+          if printf '%s\n' "$base" | grep -qi '^exploits/[^/]*\.json$'; then found=true; fi
+          echo "exploits=$found" >> "$GITHUB_OUTPUT"
+          echo "fork=$FROM_FORK" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Node
+        if: steps.saved.outputs.fork != 'true' || steps.saved.outputs.exploits == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - name: Set up uv
+        if: steps.saved.outputs.fork != 'true' || steps.saved.outputs.exploits == 'true'
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.12.19"
+
+      - name: Get Prism and its browser engine # CHANGE: your copy of Prism, at a fixed commit
+        if: steps.saved.outputs.fork != 'true' || steps.saved.outputs.exploits == 'true'
+        run: |
+          git clone https://github.com/OWNER/prism "$RUNNER_TEMP/prism"
+          git -C "$RUNNER_TEMP/prism" checkout COMMIT_SHA
+          npm install --global "$RUNNER_TEMP/prism/plugin/cli"
+          cd "$RUNNER_TEMP/prism/runner/e2e" && npm ci && npx playwright-core install --with-deps chromium-headless-shell
+
+      - name: Start the app # CHANGE: your install, build and start commands, and the address
+        if: steps.saved.outputs.fork != 'true' || steps.saved.outputs.exploits == 'true'
+        run: |
+          npm ci
+          npm run build
+          (npm start > "$RUNNER_TEMP/app.log" 2>&1 &)
+          for i in $(seq 1 60); do curl -fsS -o /dev/null http://localhost:3000 && break; sleep 2; done
+
+      - name: Run Prism
+        if: steps.saved.outputs.fork != 'true'
+        id: prism
+        run: |
+          set +e
+          prism attack --url http://localhost:3000
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Show the verdict in the job summary
+        if: always() && steps.saved.outputs.fork != 'true'
+        run: if [ -f .prism/report/summary.md ]; then cat .prism/report/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Send the findings to code scanning
+        if: always() && steps.saved.outputs.fork != 'true' && hashFiles('.prism/report/findings.sarif') != ''
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: .prism/report/findings.sarif
+          category: prism
+
+      - name: Hold the merge on HOLD or when Prism could not start
+        if: steps.saved.outputs.fork != 'true'
+        env:
+          CODE: ${{ steps.prism.outputs.code }}
+        run: |
+          # 0 CLEAR, 1 HOLD (fails), 2 could not start (fails), 3 INCOMPLETE (a warning: not everything was checked).
+          if [ "$CODE" = "3" ]; then echo "::warning::Prism verdict INCOMPLETE: not everything was checked."; exit 0; fi
+          exit "${CODE:-2}"
+
+      - name: Pass the saved exploits only when each one was replayed and blocked again
+        if: always() && steps.saved.outputs.exploits == 'true'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          FROM_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          # The step above reads 3 (INCOMPLETE) as a warning, so the saved exploits answer on their own here: only 0 passes.
+          set +e
+          prism attack --url http://localhost:3000 --lanes exploits --changed-since "origin/$BASE_REF" --format pr-comment > "$RUNNER_TEMP/prism-exploits.md"
+          code=$?
+          set -e
+          if [ -s "$RUNNER_TEMP/prism-exploits.md" ]; then
+            cat "$RUNNER_TEMP/prism-exploits.md" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Prism wrote no report, so the saved exploits were NOT CHECKED. See the log of this job." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "$code" = "0" ]; then echo "Every saved exploit was replayed and blocked again."; exit 0; fi
+          if [ "$FROM_FORK" = "true" ]; then
+            echo "::notice::This pull request comes from a fork. GitHub gives it no secrets, so exploits that need a test account cannot be checked here."
+          fi
+          case "$code" in
+            1) echo "::error::A saved exploit still works (HOLD)." ;;
+            3) echo "::error::NOT CHECKED: at least one saved exploit could not be replayed. This is not a fix." ;;
+            *) echo "::error::Prism did not run, so no saved exploit was checked. This is not a fix." ;;
+          esac
+          exit 1

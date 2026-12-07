@@ -1,0 +1,18 @@
+# The sample Next.js app used by prism try and the traps tests. It runs only on the user's own machine, on loopback, and is never
+# deployed. One entry per advisory, by id; a new advisory is still reported. Review by 2027-03-07.
+
+[[IgnoredVulns]]
+id = "GHSA-6g55-p6wh-862q"
+reason = "postcss 8.4.31: pinned inside next itself; these advisories need attacker-controlled CSS or source maps at build time, and the sample's CSS is Prism's own. Review 2027-03-07"
+
+[[IgnoredVulns]]
+id = "GHSA-fxqj-rqcc-2cmp"
+reason = "postcss 8.4.31: pinned inside next itself; these advisories need attacker-controlled CSS or source maps at build time, and the sample's CSS is Prism's own. Review 2027-03-07"
+
+[[IgnoredVulns]]
+id = "GHSA-qx2v-qp2m-jg93"
+reason = "postcss 8.4.31: pinned inside next itself; these advisories need attacker-controlled CSS or source maps at build time, and the sample's CSS is Prism's own. Review 2027-03-07"
+
+[[IgnoredVulns]]
+id = "GHSA-r28c-9q8g-f849"
+reason = "postcss 8.4.31: pinned inside next itself; these advisories need attacker-controlled CSS or source maps at build time, and the sample's CSS is Prism's own. Review 2027-03-07"

@@ -1,0 +1,3 @@
+{"Results": [{"Target": "Dockerfile", "Class": "config", "Misconfigurations": [
+  {"ID": "DS002", "Title": "Image user should not be 'root'", "Severity": "HIGH", "Resolution": "Add 'USER <non root user name>' to the Dockerfile", "CauseMetadata": {"StartLine": 1}}
+]}]}

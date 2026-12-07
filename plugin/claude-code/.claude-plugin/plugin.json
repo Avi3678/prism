@@ -1,0 +1,6 @@
+{
+  "name": "prism",
+  "version": "0.2.0",
+  "description": "Records which files each Claude Code session changes, so Prism can check exactly what the agent did.",
+  "author": { "name": "Prism AI" }
+}

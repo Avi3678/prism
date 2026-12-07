@@ -1,0 +1,84 @@
+# prism.scope.toml: what prism attack may touch. It can only narrow what Prism does, never widen it.
+# Prism attacks only this machine unless you pass --allow-remote, whatever this file says.
+version = 1
+
+# The addresses lanes may send requests to. Leave it out to allow only the address you pass to --url.
+# hosts = ["http://localhost:3000"]
+
+# Test accounts by label. Their user names and passwords stay in .prism/local.env (prism init writes it).
+# A and B are needed for access checks. MEMBER (a member of A's own workspace) and ADMIN (an admin of it) are optional:
+# the crawl replays their pages too, so a fix that locks them out shows up. Leave the line out to use every account you set.
+# accounts = ["A", "B", "MEMBER", "ADMIN"]
+
+# Paths a signed-out visitor must still open, such as a test share link. Use test data only: this file is committed.
+# public = ["/share/test-token"]
+
+# Extra start paths for the crawl, for pages no link reaches.
+# paths = ["/admin/users"]
+
+# Path prefixes that MEMBER or ADMIN may now be refused because your fix meant to refuse them. A refusal listed here is not a break.
+# Account A's own pages and every path not listed stay breaks.
+# intended_refusals = ["/admin"]
+
+# Folders of this repository the secrets and config lanes skip, besides generated ones (node_modules, .next, dist, build and similar).
+# Plain relative folders, at most 20. Use it for fake keys in fixtures; a real secret in a listed folder is not reported.
+# exclude_paths = ["docs/fixtures"]
+
+# The lanes a run may use. Without a lanes line (as here), access, crawl and works run and --lanes may pick any lane.
+# With a lanes line, every lane listed runs without --lanes, and --lanes can only pick lanes listed here: to pin the lanes, remove the
+# leading # from the lanes line below and add a scanner's name to it (it then runs every time).
+# access, crawl and works are Prism's own replays. Scanners run only if you installed them yourself. Prism never installs them.
+#   secrets  gitleaks (MIT)              brew install gitleaks
+#   deps     OSV-Scanner (Apache-2.0)    brew install osv-scanner   (sends dependency names and versions to look up advisories; offline = true stops that)
+#   config   Trivy (Apache-2.0)          brew install trivy
+#   web      Nuclei (MIT)                brew install nuclei, then nuclei -update-templates
+#   zap      ZAP baseline (Apache-2.0)   needs Docker, then docker pull ghcr.io/zaproxy/zaproxy:stable (that tag moves)
+#   abuse    Prism's own sign-in and flood checks (no model, no browser, account A only): add --lanes abuse
+#   spider   katana (MIT)                more start paths for the crawl (with crawl and no model): a release from github.com/projectdiscovery/katana/releases
+#   ai_feature  garak (Apache-2.0)       uv tool install garak (large: it brings PyTorch); add [ai_feature] below
+#   api      Schemathesis (MIT)          uv tool install schemathesis; your OpenAPI file as accounts A and B (GET only unless writes = true); add [api] below
+#   pentest  Strix (Apache-2.0)          an AI attacker (Docker and an API key model). Only you turn it on, never this file: prism attacker setup
+# lanes = ["access", "crawl", "works"]
+
+# offline = true
+
+# For the abuse lane: wrong sign-ins and requests per listed route, at most (5 to 50), and routes that must refuse a flood.
+# [abuse]
+# attempts = 20
+# routes = [{ method = "POST", path = "/api/chat", body = '{"message": "What is due?"}' }]
+# consent = "staging.example.com"   # needed, with --allow-remote, for an address that is not on this machine
+
+# For the ai_feature lane: the chat route garak sends its prompts to, signed in as account A. $INPUT is where each prompt goes.
+# [ai_feature]
+# path = "/api/chat"
+# body = '{"message": "$INPUT"}'
+# reply = "reply"
+# canary = "PRISM-CANARY-4821"
+
+# For the spider lane: how deep katana follows links (1 to 5). headless = true is switched off for now: the lane is then not checked.
+# [spider]
+# depth = 3
+# headless = false
+
+# For the api lane: your OpenAPI file, in this repository (openapi.yaml) or on your app (/openapi.json).
+# writes = true lets Schemathesis send POST, PUT, PATCH and DELETE with made-up data: test data only.
+# [api]
+# spec = "openapi.yaml"
+# writes = false
+# max_examples = 20
+
+# For the pentest lane (the AI attacker). It sends your app's pages to your model provider. This file is committed, so it can only narrow:
+# each person turns the attacker on and sets their own spend cap with prism attacker setup. A lanes list without pentest turns it off here.
+# [pentest]
+# scan_mode = "quick"   # quick, standard or deep
+# budget_usd = 1        # a lower cap for this repository; it never raises a person's own cap
+# source = false        # false: never send source from this repository
+# minutes = 30
+# consent = "staging.example.com"   # needed, with --allow-remote, for an address that is not on this machine
+
+[caps]
+# Prism's ceilings are 20 requests a second, 15 minutes a lane, 500 findings a lane and 50 MB of output. A cap here can only be lower.
+rate_per_second = 10
+minutes_per_lane = 5
+findings_per_lane = 200
+output_mb = 20

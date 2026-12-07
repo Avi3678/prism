@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "order": ["chatgpt", "copilot", "opencode-console", "grok", "claude-code", "codex", "anthropic", "openrouter", "local", "none"],
+  "providers": {
+    "chatgpt": {
+      "label": "ChatGPT Plus/Pro subscription",
+      "hint": "your ChatGPT plan; sign in once with prism login openai",
+      "kind": "subscription",
+      "login": "openai",
+      "packages": { "@ai-sdk/openai": "4.0.114" },
+      "import": "import { chatgpt } from 'e2e/oauth/chatgpt';",
+      "factory": "chatgpt",
+      "model": "gpt-6-luna"
+    },
+    "copilot": {
+      "label": "GitHub Copilot subscription",
+      "hint": "your Copilot plan; sign in once with prism login github-copilot",
+      "kind": "subscription",
+      "login": "github-copilot",
+      "packages": { "@ai-sdk/openai-compatible": "3.0.90", "@ai-sdk/openai": "4.0.114" },
+      "import": "import { copilot } from 'e2e/oauth/copilot';",
+      "factory": "copilot",
+      "model": "claude-sonnet-5"
+    },
+    "opencode-console": {
+      "label": "OpenCode Console",
+      "hint": "the models your OpenCode Console workspace serves, Zen or Go",
+      "kind": "subscription",
+      "login": "opencode-console",
+      "key_env": "OPENCODE_API_KEY",
+      "packages": { "@ai-sdk/openai-compatible": "3.0.90", "@ai-sdk/openai": "4.0.114", "@ai-sdk/anthropic": "4.0.102", "@ai-sdk/google": "4.0.117" },
+      "import": "import { opencodeConsole } from 'e2e/oauth/opencode-console';",
+      "factory": "opencodeConsole",
+      "model": "deepseek-v4.1-flash"
+    },
+    "grok": {
+      "label": "SuperGrok subscription",
+      "hint": "your SuperGrok or X Premium+ plan; sign in once with prism login spacexai",
+      "kind": "subscription",
+      "login": "spacexai",
+      "packages": { "@ai-sdk/xai": "5.0.43" },
+      "import": "import { grok } from 'e2e/oauth/grok';",
+      "factory": "grok",
+      "model": "grok-4"
+    },
+    "claude-code": {
+      "label": "Claude Code sign-in (runs agent steps on Claude Code)",
+      "hint": "your own Claude plan, on this machine only; sign in with claude auth login",
+      "kind": "agent",
+      "binary": "claude",
+      "login_command": "claude auth login",
+      "status_args": ["auth", "status"],
+      "packages": { "@e2e-dev/acp": "0.1.4", "@agentclientprotocol/claude-agent-acp": "0.108.0" },
+      "import": "import { claudeCode } from '@e2e-dev/acp';",
+      "factory": "claudeCode",
+      "model": "sonnet"
+    },
+    "codex": {
+      "label": "Codex sign-in (runs agent steps on Codex)",
+      "hint": "your own ChatGPT plan, on this machine only; sign in with codex login",
+      "kind": "agent",
+      "binary": "codex",
+      "login_command": "codex login",
+      "status_args": ["login", "status"],
+      "packages": { "@e2e-dev/acp": "0.1.4", "@agentclientprotocol/codex-acp": "2.7.0", "@openai/codex": "0.166.0" },
+      "import": "import { codex } from '@e2e-dev/acp';",
+      "factory": "codex"
+    },
+    "anthropic": {
+      "label": "Anthropic API key",
+      "hint": "reads ANTHROPIC_API_KEY; Claude Max or Team plans can pay for it from their monthly API credits",
+      "kind": "key",
+      "key_env": "ANTHROPIC_API_KEY",
+      "packages": { "@ai-sdk/anthropic": "4.0.102" },
+      "import": "import { anthropic } from '@ai-sdk/anthropic';",
+      "factory": "anthropic",
+      "model": "claude-sonnet-5-5"
+    },
+    "openrouter": {
+      "label": "OpenRouter API key",
+      "hint": "one key for many models; reads OPENROUTER_API_KEY",
+      "kind": "key",
+      "key_env": "OPENROUTER_API_KEY",
+      "packages": { "@openrouter/ai-sdk-provider": "3.1.0" },
+      "import": "import { openrouter } from '@openrouter/ai-sdk-provider';",
+      "factory": "openrouter",
+      "model": "anthropic/claude-sonnet-5.5"
+    },
+    "local": {
+      "label": "Local model or OpenAI-compatible endpoint",
+      "hint": "any /v1 chat endpoint, on this machine or over https",
+      "kind": "endpoint",
+      "packages": { "@ai-sdk/openai-compatible": "3.0.90" },
+      "import": "import { createOpenAICompatible } from '@ai-sdk/openai-compatible';",
+      "endpoint": "http://127.0.0.1:11434/v1"
+    },
+    "none": {
+      "label": "None (no sign-in: signed-out checks now, the crawl once you add test accounts)",
+      "hint": "needs no model or key: checks what a signed-out visitor reaches, and with test accounts crawls the pages it reaches by links; finds less than a model",
+      "kind": "none"
+    }
+  }
+}

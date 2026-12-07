@@ -1,0 +1,44 @@
+{
+  "name": "prism-security",
+  "version": "0.2.0",
+  "description": "Attacks your app as another user from plain-English files, on your own machine. No account, no key.",
+  "type": "module",
+  "bin": {
+    "prism": "prism.mjs"
+  },
+  "files": [
+    "prism.mjs",
+    "attack.mjs",
+    "attacker.mjs",
+    "scaffold.mjs",
+    "setup.mjs",
+    "register.mjs",
+    "extras.mjs",
+    "detect.mjs",
+    "ask.mjs",
+    "envfile.mjs",
+    "harness.mjs",
+    "login.mjs",
+    "doctor.mjs",
+    "names.mjs",
+    "home.mjs",
+    "tools.mjs",
+    "tools.lock.json",
+    "try.mjs",
+    "try-traps.mjs",
+    "hook.mjs",
+    "guide.mjs",
+    "starters",
+    "skills",
+    "guide",
+    "engine",
+    "examples",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": "^22.22.3 || >=24.8.0"
+  },
+  "license": "Apache-2.0",
+  "private": true
+}

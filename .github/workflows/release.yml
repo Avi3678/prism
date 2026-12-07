@@ -1,0 +1,58 @@
+# Release: on a version tag (v1.2.3) that matches plugin/cli/package.json, build the package tarball the same way a person would
+# (node plugin/cli/pack.mjs, then npm pack), write SHA-256 sums, and attach both to a GitHub release with the CHANGELOG.md notes.
+# Nothing is published to npm: that stays a manual step (see CONTRIBUTING.md). Actions are pinned by commit SHA.
+name: release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # only to create the GitHub release and attach its files
+    steps:
+      - name: Check out the tagged commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - name: Check the tag matches the package version and the changelog
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./plugin/cli/package.json').version")"
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag $GITHUB_REF_NAME does not match version $version in plugin/cli/package.json."
+            exit 1
+          fi
+          node scripts/release-notes.mjs "$version" > "$RUNNER_TEMP/notes.md"
+
+      - name: Build the package tarball and its SHA-256 sums (nothing is published to npm)
+        run: |
+          set -euo pipefail
+          node plugin/cli/pack.mjs "$RUNNER_TEMP/pkg"
+          mkdir -p dist
+          npm pack "$RUNNER_TEMP/pkg" --pack-destination dist --ignore-scripts
+          cd dist
+          sha256sum -- *.tgz > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/*.tgz dist/SHA256SUMS --title "Prism $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag

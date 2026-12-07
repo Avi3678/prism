@@ -1,0 +1,8 @@
+{"results": [{"source": {"path": "package-lock.json"}, "packages": [
+  {"package": {"name": "lodash", "version": "4.17.15", "ecosystem": "npm"},
+   "vulnerabilities": [{"id": "GHSA-p6mc-m468-83gw", "summary": "Prototype pollution in lodash", "severity": [{"type": "CVSS_V3", "score": "7.4"}]}],
+   "groups": [{"ids": ["GHSA-p6mc-m468-83gw"], "max_severity": "7.4"}]},
+  {"package": {"name": "minimist", "version": "1.2.0", "ecosystem": "npm"},
+   "vulnerabilities": [{"id": "GHSA-xvch-5gv4-984h", "summary": "Prototype pollution in minimist"}],
+   "groups": [{"ids": ["GHSA-xvch-5gv4-984h"], "max_severity": "9.8"}]}
+]}]}

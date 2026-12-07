@@ -1,0 +1,95 @@
+# Example: run the AI attacker lane by hand, from the Actions tab. It is never started by a pull request, because every run costs model money.
+# NEVER RUN FOR REAL: this file and the lane were tested with stand-ins only, so expect to fix things on the first run.
+# Copy it to .github/workflows/prism-ai-attacker.yml in your app's repository and change the lines marked CHANGE.
+# The cost cap is PRISM_ATTACKER_BUDGET_USD below (2 dollars when you set none, 50 at most). A budget_usd under [pentest] in your committed
+# prism.scope.toml can only lower it, never raise it.
+# What it sends: your app's pages and answers go to your model provider (and a filtered copy of your source, only if you add PRISM_ATTACKER_SOURCE: "yes").
+# It gets no test password. On Linux the attacker's container may not reach an app that listens only on 127.0.0.1.
+name: prism-ai-attacker
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prism-ai-attacker
+  cancel-in-progress: false
+
+jobs:
+  attack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      PRISM_MODEL_PROVIDER: openrouter # CHANGE: openrouter or anthropic, with the matching key below
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      PRISM_ATTACKER_BUDGET_USD: "2" # CHANGE: the most one run may spend at your model provider, in US dollars
+      PRISM_ATTACKER_INPUT_USD_PER_MTOK: "" # CHANGE: your model's input price, US dollars per million tokens. Empty: the attacker does not start
+      PRISM_ATTACKER_OUTPUT_USD_PER_MTOK: "" # CHANGE: your model's output price, same unit. The cap is only as right as these two
+    steps:
+      - name: Check out the app
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.12.19"
+
+      - name: Get Prism # CHANGE: your copy of Prism, at a fixed commit
+        run: |
+          git clone https://github.com/OWNER/prism "$RUNNER_TEMP/prism"
+          git -C "$RUNNER_TEMP/prism" checkout COMMIT_SHA
+          npm install --global "$RUNNER_TEMP/prism/plugin/cli"
+
+      - name: Install Prism's copy of the AI attacker and its container image, at the versions Prism pins
+        run: |
+          set -euo pipefail
+          # Prism prints the one-time install for the copy in its own vendor/strix folder (locked Python packages, a large download).
+          uv run --frozen --project "$RUNNER_TEMP/prism/scanner" python -c "from prism_scanner.engines import strix; print(strix.install_command())" > "$RUNNER_TEMP/attacker-install.sh"
+          bash -e "$RUNNER_TEMP/attacker-install.sh"
+          echo "PRISM_STRIX_DIR=$RUNNER_TEMP/prism/vendor/strix" >> "$GITHUB_ENV"
+          docker pull ghcr.io/usestrix/strix-sandbox:1.4.1
+
+      - name: Start the app # CHANGE: your install, build, seed and start commands, and the address
+        run: |
+          npm ci
+          npm run build
+          (npm start > "$RUNNER_TEMP/app.log" 2>&1 &)
+          for i in $(seq 1 60); do curl -fsS -o /dev/null http://localhost:3000 && break; sleep 2; done
+
+      - name: Run the AI attacker lane # CHANGE: the address, in --url
+        id: prism
+        run: |
+          set +e
+          prism attack --url http://localhost:3000 --lanes pentest
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Show the verdict in the job summary
+        if: always()
+        run: |
+          if [ -f .prism/report/summary.md ]; then
+            cat .prism/report/summary.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Prism wrote no report, so nothing was checked." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Say how it ended
+        if: always()
+        env:
+          CODE: ${{ steps.prism.outputs.code }}
+        run: |
+          # With this lane alone the verdict is HOLD or INCOMPLETE, never CLEAR: an attacker that reports nothing is not proof.
+          case "$CODE" in
+            0) exit 0 ;;
+            3) echo "::warning::INCOMPLETE: this is not a clean result. Read what was and was not checked in the job summary." ;;
+            1) echo "::error::HOLD: read the findings in the job summary."; exit 1 ;;
+            *) echo "::error::Prism did not run, so nothing was checked."; exit 1 ;;
+          esac

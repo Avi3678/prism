@@ -1,0 +1,9 @@
+**/.venv
+**/node_modules
+**/.next
+**/.env
+**/.env.*
+**/.pytest_cache
+app
+bench
+docs

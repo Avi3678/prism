@@ -1,0 +1,12 @@
+{
+  "app": "notes",
+  "journeys": 8,
+  "journey_alerts": [],
+  "control_probe_seen": true,
+  "bot_requests": 300,
+  "bot_probes": 3,
+  "bot_alerts_by_level": {
+    "probe": 3
+  },
+  "ok": true
+}

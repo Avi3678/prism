@@ -1,0 +1,6 @@
+# Prism's own browser test runner (runs on the user's machine against their own app). One entry per advisory, by id; a new
+# advisory is still reported. Review by 2027-03-07.
+
+[[IgnoredVulns]]
+id = "GHSA-c6wh-w8c3-cv3g"
+reason = "glob 7.2.3: an absolute ignore pattern is bypassed when the root path has braces; the runner's globs are fixed patterns Prism writes, never from the app under test. Fixed in 14.0.6 (a major upgrade of a transitive dependency); review 2027-03-07"

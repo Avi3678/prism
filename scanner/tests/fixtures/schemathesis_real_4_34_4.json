@@ -1,0 +1,55 @@
+{
+ "schemathesis_version": "4.34.4",
+ "seed": 192404328448791857381863223042287324765,
+ "started_at": "2026-11-28T09:16:30.534347+00:00",
+ "running_time": 120.37943799998902,
+ "stop_reason": "max_time",
+ "complete": true,
+ "exit_code": 1,
+ "operations": {
+  "total": 1,
+  "selected": 1,
+  "tested": 1,
+  "errored": 0,
+  "skipped": 0,
+  "skip_reasons": []
+ },
+ "phases": {
+  "examples": {
+   "status": "success",
+   "skip_reason": null
+  },
+  "coverage": {
+   "status": "failure",
+   "skip_reason": null
+  },
+  "fuzzing": {
+   "status": "success",
+   "skip_reason": null
+  },
+  "stateful": {
+   "status": "skip",
+   "skip_reason": "disabled"
+  }
+ },
+ "test_cases": {
+  "generated": 1141,
+  "with_failures": 1,
+  "unique_failures": 1,
+  "without_checks": 0,
+  "errored": 0
+ },
+ "failures": [
+  {
+   "type": "ServerError",
+   "code": "ST101",
+   "title": "Server error",
+   "severity": "critical",
+   "count": 1,
+   "operations": [
+    "TRACE /api/invoices/{number}"
+   ]
+  }
+ ],
+ "errors": []
+}

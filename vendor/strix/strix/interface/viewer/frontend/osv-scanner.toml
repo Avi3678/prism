@@ -1,0 +1,34 @@
+# Added by Prism (2026). Copyright 2026 Prism AI. Licensed under the Apache License, Version 2.0.
+# For the package-lock.json in this folder only: copied source of a web viewer that Prism never installs or builds and the npm
+# package leaves out.
+# One entry per advisory known on 2026-11-30, by its id. There is no PackageOverrides here on purpose: it would also hide advisories
+# published later. A new advisory, for these packages too, is reported. scanner/tests/test_vendor_osv.py holds every entry to a
+# package and version that the lockfile still has, so remove an entry when its package is upgraded.
+
+[[IgnoredVulns]]
+id = "GHSA-w5vr-8v7q-w6rv"
+reason = "baseline-browser-mapping 2.10.43: fixed in 2.11.0; Prism never builds or ships this program"
+
+[[IgnoredVulns]]
+id = "GHSA-73wf-gq98-2v4g"
+reason = "browserslist 4.28.6: fixed in 4.28.7; Prism never builds or ships this program"
+
+[[IgnoredVulns]]
+id = "GHSA-c83g-rgw3-j3cx"
+reason = "browserslist 4.28.6: fixed in 4.28.7; Prism never builds or ships this program"
+
+[[IgnoredVulns]]
+id = "GHSA-2v37-7h3g-55p8"
+reason = "nanoid 3.3.16: fixed in 3.3.18; Prism never builds or ships this program"
+
+[[IgnoredVulns]]
+id = "GHSA-fxqj-rqcc-2cmp"
+reason = "postcss 8.5.19: fixed in 8.5.23; Prism never builds or ships this program"
+
+[[IgnoredVulns]]
+id = "GHSA-68fv-2mgg-jv7q"
+reason = "source-map-js 1.2.1: fixed in 1.2.2; Prism never builds or ships this program"
+
+[[IgnoredVulns]]
+id = "GHSA-8g5g-mxqh-grgj"
+reason = "vite 6.4.4: fixed in 6.4.5; Prism never builds or ships this program"

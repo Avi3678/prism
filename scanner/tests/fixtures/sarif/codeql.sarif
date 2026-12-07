@@ -1,0 +1,22 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
+  "runs": [{
+    "tool": {"driver": {"name": "CodeQL", "organization": "GitHub", "semanticVersion": "2.20.1",
+             "rules": [{"id": "js/missing-rate-limiting", "shortDescription": {"text": "Missing rate limiting"}}]}},
+    "results": [
+      {"ruleId": "js/missing-rate-limiting", "ruleIndex": 0, "rule": {"id": "js/missing-rate-limiting", "index": 0},
+       "message": {"text": "This route handler performs [a database access](1), but is not rate-limited."},
+       "locations": [{"physicalLocation": {"artifactLocation": {"uri": "src/api/login.js", "uriBaseId": "%SRCROOT%", "index": 0},
+                                           "region": {"startLine": 9, "endLine": 14}}}],
+       "partialFingerprints": {"primaryLocationLineHash": "0000aaaa:1"}},
+      {"ruleId": "js/path-injection", "kind": "pass", "message": {"text": "A passing check, not a failure."}},
+      {"ruleId": "js/hardcoded-credentials", "message": {"markdown": "Hard-coded credential in **config**."},
+       "locations": [{"physicalLocation": {"artifactLocation": {"uri": "file:///elsewhere/outside/repo.js"}, "region": {"startLine": 1}}}]}
+    ]
+  }, {
+    "tool": {"driver": {"name": "CodeQL", "semanticVersion": "2.20.1"}},
+    "results": [{"ruleId": "js/missing-rate-limiting", "message": {"text": "This route handler performs [a database access](1), but is not rate-limited."},
+       "locations": [{"physicalLocation": {"artifactLocation": {"uri": "src/api/login.js"}, "region": {"startLine": 9}}}]}]
+  }]
+}

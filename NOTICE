@@ -1,0 +1,22 @@
+Prism
+Copyright 2026 Prism AI
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Prism runs third-party open-source tools as separate programs, unmodified, including Gitleaks, OSV-Scanner, Trivy,
+Nuclei, e2e, k6 and Supabase's database linter. Each is distributed under its own licence by its own authors and
+is not part of this product's source code.
+
+The SARIF writer in scanner/src/prism_scanner/local_report.py follows the design of strix/report/sarif.py in Strix
+(https://github.com/usestrix/strix), Copyright 2025 OmniSecure Inc., licensed under the Apache License, Version 2.0:
+the severity to level and security-severity maps, and the SECURITY.md anchor for findings with no file.
+
+Prism includes a modified copy of Strix (https://github.com/usestrix/strix) v1.7.1, Copyright 2025 OmniSecure Inc.,
+licensed under the Apache License, Version 2.0, in vendor/strix. Prism's changes are listed in
+vendor/strix/PRISM-CHANGES.md and marked in each changed file. The npm package carries part of that copy, in
+engine/vendor/strix: the Python source, the lock file, the build files, the readme, Strix's LICENSE and Prism's change
+notices. It leaves out Strix's tests, docs, benchmarks, containers and skill files, the Go source of its terminal
+interface, and the source and built files of its web viewer. Strix runs its tools in its own sandbox image
+(ghcr.io/usestrix/strix-sandbox), which bundles third-party tools under their own licences, including Caido, a proxy whose
+CLI is free to use but not open source. Prism does not distribute that image or Caido. Strix's Python dependencies are
+installed from PyPI on your machine, under their own licences (cvss is LGPL-3.0-or-later; certifi and tqdm are MPL-2.0).

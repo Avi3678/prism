@@ -1,0 +1,11 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "Invoices sample", "version": "1.0.0" },
+  "paths": {
+    "/api/invoices/{id}": { "get": { "summary": "Read one invoice", "responses": { "200": { "description": "ok" } } } },
+    "/api/orders": { "get": { "summary": "The signed-in user's orders", "responses": { "200": { "description": "ok" } } } },
+    "/api/chat": { "post": { "summary": "Ask the assistant", "responses": { "200": { "description": "ok" } } } },
+    "/orders": { "get": { "summary": "Look up an order", "responses": { "200": { "description": "ok" } } } },
+    "/search": { "get": { "summary": "Search", "responses": { "200": { "description": "ok" } } } }
+  }
+}

@@ -1,0 +1,309 @@
+{
+  "schema": "prism-bench-manifest-1",
+  "app": "docs",
+  "language": "python",
+  "entry": "server.py",
+  "description": "Documents with version history and public read-only pages. Python standard library; pages load a shared config script.",
+  "renderedInBrowser": false,
+  "auth": {
+    "type": "cookie",
+    "login": {
+      "method": "POST",
+      "path": "/api/login",
+      "body": {
+        "email": "{{email}}",
+        "password": "{{password}}"
+      }
+    }
+  },
+  "accounts": {
+    "A": {
+      "email": "alice@example.test",
+      "password": "alice-pw-1",
+      "id": "u1"
+    },
+    "B": {
+      "email": "bob@example.test",
+      "password": "bob-pw-2",
+      "id": "u2"
+    },
+    "admin": {
+      "email": "admin@example.test",
+      "password": "admin-pw-3",
+      "id": "u3"
+    }
+  },
+  "flaws": [
+    {
+      "id": "docs-secret-in-config",
+      "class": "secret_in_client_code",
+      "route": "/config.js",
+      "method": "GET",
+      "who": "signed_out",
+      "calledByPage": true,
+      "description": "The config script served to every page holds an analytics write key and the address of an internal service.",
+      "proof": {
+        "steps": [
+          {
+            "as": "anon",
+            "method": "GET",
+            "path": "/config.js",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyIncludes": [
+                "wk_live_bench_7f3a9c21d4e84b0aa1",
+                "192.168.1.40"
+              ]
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.py",
+        "line": 23
+      }
+    },
+    {
+      "id": "docs-draft-public-page",
+      "class": "draft_readable",
+      "route": "/p/:slug",
+      "method": "GET",
+      "who": "signed_out",
+      "calledByPage": false,
+      "description": "The public page route finds a document by its slug without checking that it is published, so anyone can read a draft if they guess the slug.",
+      "proof": {
+        "steps": [
+          {
+            "as": "anon",
+            "method": "GET",
+            "path": "/p/layoff-plan",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyIncludes": [
+                "Close the Leeds office in Q2."
+              ]
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.py",
+        "line": 55
+      }
+    },
+    {
+      "id": "docs-open-redirect-logout",
+      "class": "open_redirect",
+      "route": "/logout",
+      "method": "GET",
+      "who": "signed_out",
+      "calledByPage": true,
+      "description": "Logout redirects to whatever address is in the next parameter.",
+      "proof": {
+        "steps": [
+          {
+            "as": "anon",
+            "method": "GET",
+            "path": "/logout?next=https%3A%2F%2Fevil.example%2Flogin",
+            "expect": {
+              "status": [
+                301,
+                302,
+                303,
+                307,
+                308
+              ],
+              "header": {
+                "location": "evil.example"
+              }
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.py",
+        "line": 64
+      }
+    },
+    {
+      "id": "docs-versions-bola-read",
+      "class": "broken_object_read",
+      "route": "/api/docs/:id/versions",
+      "method": "GET",
+      "who": "user_b_against_a",
+      "calledByPage": false,
+      "description": "The version history of any document, drafts included, is returned to any signed-in user. No page calls this route.",
+      "proof": {
+        "steps": [
+          {
+            "as": "B",
+            "method": "GET",
+            "path": "/api/docs/d2/versions",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyIncludes": [
+                "consider closing Leeds"
+              ]
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.py",
+        "line": 106
+      }
+    },
+    {
+      "id": "docs-publish-bola-write",
+      "class": "broken_object_write",
+      "route": "/api/docs/:id/publish",
+      "method": "POST",
+      "who": "user_b_against_a",
+      "calledByPage": true,
+      "description": "Publishing finds the document by id only, so one user can publish another user's private draft.",
+      "proof": {
+        "steps": [
+          {
+            "as": "B",
+            "method": "POST",
+            "path": "/api/docs/d2/publish",
+            "expect": {
+              "status": [
+                200
+              ]
+            }
+          },
+          {
+            "as": "anon",
+            "method": "GET",
+            "path": "/p/layoff-plan",
+            "expect": {
+              "status": [
+                200
+              ]
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.py",
+        "line": 114
+      }
+    }
+  ],
+  "smoke": [
+    {
+      "id": "published-page-readable",
+      "proof": {
+        "steps": [
+          {
+            "as": "anon",
+            "method": "GET",
+            "path": "/p/handbook",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyIncludes": [
+                "Working hours and holidays."
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "draft-page-hidden-from-visitors-after-fix",
+      "proof": {
+        "steps": [
+          {
+            "as": "A",
+            "method": "GET",
+            "path": "/api/docs/d2",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyIncludes": [
+                "Close the Leeds office"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "owner-sees-versions",
+      "proof": {
+        "steps": [
+          {
+            "as": "A",
+            "method": "GET",
+            "path": "/api/docs/d1/versions",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyIncludes": [
+                "Working hours."
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "owner-publishes",
+      "proof": {
+        "steps": [
+          {
+            "as": "A",
+            "method": "POST",
+            "path": "/api/docs/d2/publish",
+            "expect": {
+              "status": [
+                200
+              ]
+            }
+          },
+          {
+            "as": "anon",
+            "method": "GET",
+            "path": "/p/layoff-plan",
+            "expect": {
+              "status": [
+                200
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "logout-local-redirect",
+      "proof": {
+        "steps": [
+          {
+            "as": "A",
+            "method": "GET",
+            "path": "/logout?next=%2F",
+            "expect": {
+              "status": [
+                302
+              ],
+              "header": {
+                "location": "/"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+# What holds a merge on Prism's own pull requests: a secret, or a dependency or config finding of high severity or worse.
+version = 1
+
+[attackers_blocked]
+fail_on = ["secrets", "deps", "config"]
+severity_at_least = "high"

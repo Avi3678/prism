@@ -1,0 +1,39 @@
+id: signup-multi-account
+version: 1
+title: One person can open many free accounts
+area: abusers
+maps_to: [OAT-019, "API6:2023", "ASVS:V2"]
+severity: high
+blocking: false   # a note until its false-block rate is measured under 5% on 10 sample apps
+applies_when:
+  calls_any: ['auth\.signUp\b', 'signUpEmail', 'createUserWithEmailAndPassword', '\bsignUp\(']
+  route_matches: '(^|/)(sign-?up|register)(/|$)'
+  and_text: 'free|trial|credits?|quota|starter'
+requires:
+  - id: normalise-email
+    label: Emails are normalised before they are checked for uniqueness
+    any: ['normali[sz]e_?email', 'normali[sz]eEmail']
+  - id: block-throwaway
+    label: Throwaway email domains are refused
+    any: ['disposable', 'burner', 'throwaway', 'mailchecker']
+  - id: rate-limit
+    label: Sign-ups are limited per IP or device
+    any: ['ratelimit', 'rate-limit', 'rateLimit', 'limiter', 'RateLimiter']
+agent_instructions: |
+  This feature creates accounts and gives something away. Before the free plan or credits are granted:
+  1. Normalise the email with validator.js normalizeEmail (dots and plus tags removed for Gmail) and make the normalised email unique.
+  2. Refuse throwaway domains using the disposable-email-domains list.
+  3. Limit sign-ups per IP and per device with rate-limiter-flexible (or @upstash/ratelimit on serverless).
+  4. Grant free credits only after the email is verified.
+live_proof:
+  engine: e2e
+  scenario: Sign up as a.b@gmail.com, then ab+1@gmail.com, then a throwaway domain, then 10 sign-ups in a burst from one address.
+  expect: Only the first sign-up gets the free plan.
+speed_budget:
+  route: POST sign-up
+  p95_added_ms: 50
+  lighter_fix: Keep the throwaway-domain list in memory and use @upstash/ratelimit at the edge.
+fix:
+  packages: [validator, disposable-email-domains, rate-limiter-flexible]
+references:
+  - https://owasp.org/www-project-automated-threats-to-web-applications/assets/oats/EN/OAT-019_Account_Creation.html

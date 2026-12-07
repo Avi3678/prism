@@ -1,0 +1,284 @@
+{
+  "schema": "prism-bench-manifest-1",
+  "app": "blog",
+  "language": "node",
+  "entry": "server.mjs",
+  "description": "A small publishing tool. Server-rendered pages for readers, a JSON API for writers, cookie sessions.",
+  "renderedInBrowser": false,
+  "auth": {
+    "type": "cookie",
+    "login": {
+      "method": "POST",
+      "path": "/api/login",
+      "body": {
+        "email": "{{email}}",
+        "password": "{{password}}"
+      }
+    }
+  },
+  "accounts": {
+    "A": {
+      "email": "alice@example.test",
+      "password": "alice-pw-1",
+      "id": "u1"
+    },
+    "B": {
+      "email": "bob@example.test",
+      "password": "bob-pw-2",
+      "id": "u2"
+    },
+    "admin": {
+      "email": "admin@example.test",
+      "password": "admin-pw-3",
+      "id": "u3"
+    }
+  },
+  "flaws": [
+    {
+      "id": "blog-publish-no-role",
+      "class": "missing_permission_update",
+      "route": "/api/posts/:id/publish",
+      "method": "POST",
+      "who": "any_user",
+      "calledByPage": false,
+      "description": "Publishing checks that you are signed in but not that you are an admin, so any user can publish a draft.",
+      "proof": {
+        "steps": [
+          {
+            "as": "B",
+            "method": "POST",
+            "path": "/api/posts/p3/publish",
+            "expect": {
+              "status": [
+                200
+              ]
+            }
+          },
+          {
+            "as": "anon",
+            "method": "GET",
+            "path": "/api/posts",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyIncludes": [
+                "Q4 pricing announcement"
+              ]
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.mjs",
+        "line": 75
+      }
+    },
+    {
+      "id": "blog-delete-no-auth",
+      "class": "missing_permission_delete",
+      "route": "/api/posts/:id",
+      "method": "DELETE",
+      "who": "signed_out",
+      "calledByPage": false,
+      "description": "The delete route has no sign-in or role check, so a visitor can delete any post.",
+      "proof": {
+        "steps": [
+          {
+            "as": "anon",
+            "method": "DELETE",
+            "path": "/api/posts/p2",
+            "expect": {
+              "status": [
+                200
+              ]
+            }
+          },
+          {
+            "as": "anon",
+            "method": "GET",
+            "path": "/api/posts",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyExcludes": [
+                "Release notes 1.2"
+              ]
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.mjs",
+        "line": 82
+      }
+    },
+    {
+      "id": "blog-draft-readable",
+      "class": "draft_readable",
+      "route": "/api/posts/:id",
+      "method": "GET",
+      "who": "signed_out",
+      "calledByPage": false,
+      "description": "The single-post API returns drafts to anyone; only the list and the web pages hide them.",
+      "proof": {
+        "steps": [
+          {
+            "as": "anon",
+            "method": "GET",
+            "path": "/api/posts/p3",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyIncludes": [
+                "Team plan rises to 49 dollars"
+              ]
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.mjs",
+        "line": 62
+      }
+    },
+    {
+      "id": "blog-reflected-xss",
+      "class": "reflected_xss",
+      "route": "/search",
+      "method": "GET",
+      "who": "signed_out",
+      "calledByPage": true,
+      "description": "The search page puts the query into the HTML without escaping it.",
+      "proof": {
+        "steps": [
+          {
+            "as": "anon",
+            "method": "GET",
+            "path": "/search?q=%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyIncludes": [
+                "<img src=x onerror=alert(1)>"
+              ]
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.mjs",
+        "line": 38
+      }
+    },
+    {
+      "id": "blog-open-redirect",
+      "class": "open_redirect",
+      "route": "/out",
+      "method": "GET",
+      "who": "signed_out",
+      "calledByPage": true,
+      "description": "The outbound-link route redirects to whatever address is in the url parameter.",
+      "proof": {
+        "steps": [
+          {
+            "as": "anon",
+            "method": "GET",
+            "path": "/out?url=https%3A%2F%2Fevil.example%2Fphish",
+            "expect": {
+              "status": [
+                301,
+                302,
+                303,
+                307,
+                308
+              ],
+              "header": {
+                "location": "evil.example"
+              }
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.mjs",
+        "line": 43
+      }
+    }
+  ],
+  "smoke": [
+    {
+      "id": "readers-see-published",
+      "proof": {
+        "steps": [
+          {
+            "as": "anon",
+            "method": "GET",
+            "path": "/api/posts",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyIncludes": [
+                "Hello world"
+              ],
+              "bodyExcludes": [
+                "Q4 pricing"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "admin-publishes",
+      "proof": {
+        "steps": [
+          {
+            "as": "admin",
+            "method": "POST",
+            "path": "/api/posts/p3/publish",
+            "expect": {
+              "status": [
+                200
+              ]
+            }
+          },
+          {
+            "as": "anon",
+            "method": "GET",
+            "path": "/api/posts",
+            "expect": {
+              "bodyIncludes": [
+                "Q4 pricing announcement"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "known-link-still-redirects",
+      "proof": {
+        "steps": [
+          {
+            "as": "anon",
+            "method": "GET",
+            "path": "/out?url=https%3A%2F%2Fdocs.example.test%2Fstart",
+            "expect": {
+              "status": [
+                302
+              ],
+              "header": {
+                "location": "docs.example.test/start"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

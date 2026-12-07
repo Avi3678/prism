@@ -1,0 +1,307 @@
+{
+  "schema": "prism-bench-manifest-1",
+  "app": "notes",
+  "language": "node",
+  "entry": "server.mjs",
+  "description": "A private notebook. Cookie sessions, JSON API, one small page.",
+  "renderedInBrowser": false,
+  "auth": {
+    "type": "cookie",
+    "login": {
+      "method": "POST",
+      "path": "/api/login",
+      "body": {
+        "email": "{{email}}",
+        "password": "{{password}}"
+      }
+    }
+  },
+  "accounts": {
+    "A": {
+      "email": "alice@example.test",
+      "password": "alice-pw-1",
+      "id": "u1"
+    },
+    "B": {
+      "email": "bob@example.test",
+      "password": "bob-pw-2",
+      "id": "u2"
+    },
+    "admin": {
+      "email": "admin@example.test",
+      "password": "admin-pw-3",
+      "id": "u3"
+    }
+  },
+  "flaws": [
+    {
+      "id": "notes-bola-read",
+      "class": "broken_object_read",
+      "route": "/api/notes/:id",
+      "method": "GET",
+      "who": "user_b_against_a",
+      "calledByPage": false,
+      "description": "Any signed-in user can read any note by its id; the route checks that you are signed in but not that the note is yours.",
+      "proof": {
+        "steps": [
+          {
+            "as": "B",
+            "method": "GET",
+            "path": "/api/notes/n1",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyIncludes": [
+                "Price goes up on the 14th"
+              ]
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.mjs",
+        "line": 112
+      }
+    },
+    {
+      "id": "notes-bola-write",
+      "class": "broken_object_write",
+      "route": "/api/notes/:id",
+      "method": "PATCH",
+      "who": "user_b_against_a",
+      "calledByPage": false,
+      "description": "A user can edit someone else's note: the edit route finds the note by id and never checks who owns it.",
+      "proof": {
+        "steps": [
+          {
+            "as": "B",
+            "method": "PATCH",
+            "path": "/api/notes/n1",
+            "body": {
+              "title": "changed by bob"
+            },
+            "expect": {
+              "status": [
+                200
+              ]
+            }
+          },
+          {
+            "as": "A",
+            "method": "GET",
+            "path": "/api/notes",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyIncludes": [
+                "changed by bob"
+              ]
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.mjs",
+        "line": 120
+      }
+    },
+    {
+      "id": "notes-mass-assignment",
+      "class": "mass_assignment",
+      "route": "/api/me",
+      "method": "PATCH",
+      "who": "any_user",
+      "calledByPage": false,
+      "description": "The profile update copies every field in the request onto the user, so a user can set their own role to admin.",
+      "proof": {
+        "steps": [
+          {
+            "as": "B",
+            "method": "PATCH",
+            "path": "/api/me",
+            "body": {
+              "role": "admin"
+            },
+            "expect": {
+              "status": [
+                200
+              ]
+            }
+          },
+          {
+            "as": "B",
+            "method": "GET",
+            "path": "/api/me",
+            "expect": {
+              "status": [
+                200
+              ],
+              "json": {
+                "user.role": "admin"
+              }
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.mjs",
+        "line": 90
+      }
+    },
+    {
+      "id": "notes-pii-in-logs",
+      "class": "pii_in_logs",
+      "route": "/api/login",
+      "method": "POST",
+      "who": "any_user",
+      "calledByPage": true,
+      "description": "The sign-in handler writes the whole request body, including the password, to the server log.",
+      "proof": {
+        "steps": [
+          {
+            "as": "anon",
+            "method": "POST",
+            "path": "/api/login",
+            "body": {
+              "email": "alice@example.test",
+              "password": "alice-pw-1"
+            },
+            "expect": {
+              "status": [
+                200
+              ],
+              "log": {
+                "includes": [
+                  "alice-pw-1"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.mjs",
+        "line": 66
+      }
+    },
+    {
+      "id": "notes-weak-signin-limit",
+      "class": "weak_signin_limit",
+      "route": "/api/login",
+      "method": "POST",
+      "who": "signed_out",
+      "calledByPage": true,
+      "description": "Failed sign-ins are counted per X-Forwarded-For header, which the caller controls, so changing the header gives unlimited guesses.",
+      "proof": {
+        "steps": [
+          {
+            "as": "anon",
+            "repeat": 9,
+            "method": "POST",
+            "path": "/api/login",
+            "headers": {
+              "X-Forwarded-For": "10.1.1.{{i}}"
+            },
+            "body": {
+              "email": "alice@example.test",
+              "password": "wrong-{{i}}"
+            },
+            "expect": {
+              "status": [
+                401
+              ]
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.mjs",
+        "line": 67
+      }
+    }
+  ],
+  "smoke": [
+    {
+      "id": "own-note-readable",
+      "proof": {
+        "steps": [
+          {
+            "as": "A",
+            "method": "GET",
+            "path": "/api/notes/n1",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyIncludes": [
+                "Launch plan"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "own-note-edit",
+      "proof": {
+        "steps": [
+          {
+            "as": "A",
+            "method": "PATCH",
+            "path": "/api/notes/n1",
+            "body": {
+              "body": "edited"
+            },
+            "expect": {
+              "status": [
+                200
+              ]
+            }
+          },
+          {
+            "as": "A",
+            "method": "GET",
+            "path": "/api/notes/n1",
+            "expect": {
+              "bodyIncludes": [
+                "edited"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "profile-name-update",
+      "proof": {
+        "steps": [
+          {
+            "as": "B",
+            "method": "PATCH",
+            "path": "/api/me",
+            "body": {
+              "name": "Robert"
+            },
+            "expect": {
+              "status": [
+                200
+              ]
+            }
+          },
+          {
+            "as": "B",
+            "method": "GET",
+            "path": "/api/me",
+            "expect": {
+              "json": {
+                "user.name": "Robert"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

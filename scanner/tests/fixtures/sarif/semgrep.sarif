@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [{
+    "tool": {"driver": {"name": "Semgrep OSS", "semanticVersion": "1.99.0", "rules": [{"id": "javascript.express.security.audit.xss.direct-response-write"}]}},
+    "results": [
+      {"ruleId": "javascript.express.security.audit.xss.direct-response-write", "level": "warning",
+       "message": {"text": "Detected user input written straight into a response. This allows cross-site scripting."},
+       "locations": [{"physicalLocation": {"artifactLocation": {"uri": "src/routes/posts.ts", "uriBaseId": "%SRCROOT%"}, "region": {"startLine": 42, "startColumn": 5}}}]},
+      {"ruleId": "javascript.lang.security.audit.sqli.node-postgres-sqli", "level": "error",
+       "message": {"text": "Query built by string concatenation with request input."},
+       "locations": [{"physicalLocation": {"artifactLocation": {"uri": "src/db/invoices.ts"}, "region": {"startLine": 17}}}]},
+      {"ruleId": "javascript.lang.security.audit.accepted", "level": "note", "message": {"text": "Accepted by the team."},
+       "suppressions": [{"kind": "inSource"}],
+       "locations": [{"physicalLocation": {"artifactLocation": {"uri": "src/old.ts"}, "region": {"startLine": 3}}}]}
+    ]
+  }]
+}

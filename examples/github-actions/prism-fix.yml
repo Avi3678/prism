@@ -1,0 +1,386 @@
+# Example (early): fix pull requests from YOUR OWN coding agent. NOTHING IN THIS FILE HAS RUN ON GITHUB YET: it is tested only by reading it and by
+# running its Prism commands with stand-ins. Read every line before you copy it.
+#
+# What it does. When the Prism pull request gate (prism-pr.yml) ends with a HOLD on a PROVEN flaw, this workflow writes a brief for each proven flaw
+# (never a suspect), hands it to YOUR coding agent's own GitHub Action with YOUR key, and, if the agent's change passes Prism's guard, opens a DRAFT
+# pull request from the branch prism-fix/<finding-id> into the pull request's branch. That pull request goes through the normal gate, which
+# reruns the locks; its comment says whether the lock for the finding now passes. Prism writes no fix and calls no model: your agent and your key
+# write it, Prism checks it. A person reads and merges it; a draft is never merged for you.
+#
+# Opt in. It does nothing unless the repository variable PRISM_FIX_AGENT (Settings, Secrets and variables, Actions, Variables) is `claude` or
+# `codex`, and the matching secret is set: ANTHROPIC_API_KEY for claude, OPENAI_API_KEY for codex. It reads them only through secrets.* below.
+#
+# THE TOKEN, READ THIS. Optional secret PRISM_FIX_TOKEN (a fine-grained token or app token with contents and pull requests write on this repository).
+# GitHub does not start the gate for a pull request or a push made with the default GITHUB_TOKEN, so without it the draft opens but the gate does NOT
+# rerun on it: run the locks by hand (`npx e2e run --config security-tests/e2e.config.ts` on the branch). WITH it, pushing the agent's branch starts every workflow of yours
+# that has `on: push`, with your repository secrets, before a person has read the code. Agent-written code then runs in your CI. Prism's guard refuses
+# a change under .github/, but it cannot see what your own build, test or deploy scripts do with the app code the agent changed. So before you set it:
+# review the triggers of your other workflows (prefer `pull_request` over `push` for branches named prism-fix/*, or add `branches-ignore: ['prism-fix/**']`),
+# and keep secrets out of any job that a push to such a branch can start. To use the token you must ALSO set the repository variable
+# PRISM_FIX_TOKEN_OK to `yes`. Without that variable the job warns and uses the default token, so setting the secret alone changes nothing.
+#
+# What holds it in: it is not triggered by pull_request_target; it runs only for a pull request from THIS repository (never a fork) that is not
+# itself a prism-fix branch (no loop); it checks out the pull request's code but never builds or runs it; Claude Code is given only file read
+# and edit tools (no shell, no git, no network tool), and Codex runs in its workspace-write sandbox (it can run commands inside the checkout,
+# with network access off by default). The agent's job has contents: read only and its checkout keeps no token (persist-credentials: false). It ends
+# with a patch. A second job, in a fresh checkout the agent never touched, applies the patch, runs `prism fix-guard` again and only then commits and pushes.
+# `prism fix-guard` refuses the change when it touches security-tests/, prism.scope.toml, .prism/, exploits/, anything under .github/, package.json
+# or a lockfile, .npmrc/.yarnrc, tsconfig/jsconfig, an e2e/playwright/vitest/jest config, .gitattributes, .gitmodules, a submodule, a symlink or a
+# nested git repository (renames, deletes and case changes count), or when a git hook appears or .git/config changes. It does NOT read the app code the
+# fix changed: a person must. The commit and push run with git hooks and fsmonitor off, and the push uses an address that carries the token for that one
+# command, so no token is written to .git/config. At most 3 findings per run, one branch and one draft each.
+#
+# What the Claude Code action does to git (read from its action.yml and src/ at the pinned commit): in agent mode it removes checkout's credential
+# header and then runs `git remote set-url origin https://x-access-token:<github_token>@...` (or, if allowed_non_write_users/allowed_bots is set,
+# a credential helper script), so the token passed as github_token ends up in plain text in .git/config where its own Read tool could read it. That
+# is why the agent's job holds a read-only token, and why the guard ignores exactly user.name, user.email and remote.origin.url/fetch in .git/config.
+# The Codex action's action.yml shows no git config write (its scripts were not read).
+#
+# Needs from prism-pr.yml: the artifact prism-report (it uploads it). Copy this file to .github/workflows/prism-fix.yml next to prism-pr.yml and
+# change the lines marked CHANGE. `workflows: [prism-pr]` must be the `name:` of your gate workflow.
+#
+# Action versions below are pinned by full commit SHA, each looked up with `gh api repos/<owner>/<repo>/tags` on 2026-12-04. Check them again
+# before you rely on them: anthropics/claude-code-action v1.0.295 and openai/codex-action v1.14 have not been run by Prism's maintainers.
+name: prism-fix
+
+on:
+  workflow_run:
+    workflows: [prism-pr]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: The id of a finished prism-pr run that ended with a HOLD
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: prism-fix-${{ github.event.workflow_run.id || inputs.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    # Opt-in, same repository only, and never for a fix branch's own gate. A skipped workflow_run is just "nothing to do".
+    if: >-
+      (vars.PRISM_FIX_AGENT == 'claude' || vars.PRISM_FIX_AGENT == 'codex') &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'failure' &&
+        github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        !startsWith(github.event.workflow_run.head_branch, 'prism-fix/')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read # to download the gate run's artifact
+    env:
+      E2E_TELEMETRY_DISABLED: "1" # e2e's anonymous usage telemetry stays off
+      DO_NOT_TRACK: "1"
+      PRISM_MODEL_PROVIDER: none # Prism calls no model here
+    outputs:
+      ids: ${{ steps.brief.outputs.ids }}
+      head_sha: ${{ steps.run.outputs.head_sha }}
+      head_branch: ${{ steps.run.outputs.head_branch }}
+    steps:
+      - name: Read the gate run and refuse anything but a same-repository pull request
+        id: run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+        run: |
+          case "$RUN_ID" in ''|*[!0-9]*) echo "::error::run_id must be a number."; exit 1 ;; esac
+          gh api "repos/$REPO/actions/runs/$RUN_ID" > "$RUNNER_TEMP/run.json"
+          jq -e --arg repo "$REPO" '.event == "pull_request" and .head_repository.full_name == $repo and (.head_branch | startswith("prism-fix/") | not)' "$RUNNER_TEMP/run.json" > /dev/null \
+            || { echo "::notice::That run is not a pull request from this repository, or it is a fix branch. Nothing to do."; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0; }
+          sha=$(jq -r .head_sha "$RUNNER_TEMP/run.json"); branch=$(jq -r .head_branch "$RUNNER_TEMP/run.json")
+          printf '%s' "$sha" | grep -Eq '^[0-9a-f]{40}$' || { echo "::error::Unexpected commit id."; exit 1; }
+          printf '%s' "$branch" | grep -Eq '^[A-Za-z0-9._/-]{1,200}$' || { echo "::error::Unexpected branch name."; exit 1; }
+          echo "head_sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "head_branch=$branch" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the pull request's code (read only; it is never built or run)
+        if: steps.run.outputs.skip != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.run.outputs.head_sha }}
+          persist-credentials: false
+
+      - name: Download the gate's report
+        if: steps.run.outputs.skip != 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: prism-report
+          path: .prism/report
+          run-id: ${{ github.event.workflow_run.id || inputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Set up Node
+        if: steps.run.outputs.skip != 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - name: Set up uv
+        if: steps.run.outputs.skip != 'true'
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.12.19"
+
+      - name: Get Prism # CHANGE: your copy of Prism, at a fixed commit (the same as in prism-pr.yml)
+        if: steps.run.outputs.skip != 'true'
+        run: |
+          git clone https://github.com/OWNER/prism "$RUNNER_TEMP/prism"
+          git -C "$RUNNER_TEMP/prism" checkout COMMIT_SHA
+          npm install --global "$RUNNER_TEMP/prism/plugin/cli"
+
+      - name: List the proven findings
+        if: steps.run.outputs.skip != 'true'
+        id: brief
+        run: |
+          # Exit 1 means nothing was proven (a suspect or a tool's report is never handed to an agent); that is not an error here.
+          prism fix-brief --json > "$RUNNER_TEMP/brief.json" || [ "$?" = "1" ]
+          ids=$(jq -c '[.findings[].id]' "$RUNNER_TEMP/brief.json")
+          echo "ids=$ids" >> "$GITHUB_OUTPUT"
+          echo "Proven findings to hand to your agent: $ids"
+
+      - name: Keep the report for the fix jobs
+        if: steps.run.outputs.skip != 'true' && steps.brief.outputs.ids != '[]'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: prism-fix-input
+          path: .prism/report/report.json
+          retention-days: 1
+
+  fix:
+    # The agent's job. It has NO write token: contents: read only, so whatever the agent action leaves in .git/config (see the header) can only read.
+    # It ends with a patch, which only the next job, in a fresh checkout the agent never touched, can turn into a branch.
+    needs: plan
+    if: needs.plan.outputs.ids != '' && needs.plan.outputs.ids != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        finding: ${{ fromJSON(needs.plan.outputs.ids) }}
+    env:
+      E2E_TELEMETRY_DISABLED: "1"
+      DO_NOT_TRACK: "1"
+      PRISM_MODEL_PROVIDER: none # Prism calls no model; only your agent's action below does
+      FINDING: ${{ matrix.finding }}
+      HEAD_SHA: ${{ needs.plan.outputs.head_sha }}
+    steps:
+      - name: Check the finding id (it becomes a branch name)
+        run: |
+          printf '%s' "$FINDING" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' || { echo "::error::Unexpected finding id."; exit 1; }
+
+      - name: Check out the pull request's code (it is never built or run here)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.head_sha }}
+          persist-credentials: false # no token is left in .git/config for the agent's file tools to read
+
+      - name: Download the report
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: prism-fix-input
+          path: .prism/report
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.12.19"
+
+      - name: Get Prism # CHANGE: the same copy and commit as in prism-pr.yml
+        run: |
+          git clone https://github.com/OWNER/prism "$RUNNER_TEMP/prism"
+          git -C "$RUNNER_TEMP/prism" checkout COMMIT_SHA
+          npm install --global "$RUNNER_TEMP/prism/plugin/cli"
+
+      - name: Snapshot git's config and hooks (before the agent runs)
+        run: prism fix-guard --snapshot --snapshot-file "$RUNNER_TEMP/prism-git-snapshot.json"
+
+      - name: Write the brief for this finding
+        id: brief
+        run: |
+          prism fix-brief --finding "$FINDING"
+          test -s .prism/fix-brief.md
+          # The brief is data for the agent, written by Prism from masked values; it goes to the action only as a value, never into a script.
+          delim="PRISM_BRIEF_$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
+          { echo "text<<$delim"; cat .prism/fix-brief.md; echo "$delim"; } >> "$GITHUB_OUTPUT"
+
+      - name: Your agent writes the fix (Claude Code)
+        if: vars.PRISM_FIX_AGENT == 'claude'
+        uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ github.token }} # read only in this job (permissions above)
+          prompt: ${{ steps.brief.outputs.text }}
+          # Files only: no shell, no git, no network tool. A later job commits and pushes, after the guard.
+          claude_args: --allowedTools "Read,Edit,Write,Glob,Grep"
+
+      - name: Your agent writes the fix (Codex)
+        if: vars.PRISM_FIX_AGENT == 'codex'
+        uses: openai/codex-action@306c6a196a99dcc6582530c396a19d2672d5e9ec # v1.14
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          prompt: ${{ steps.brief.outputs.text }}
+          sandbox: workspace-write
+          safety-strategy: drop-sudo
+
+      - name: Guard (no patch is kept unless this passes)
+        run: |
+          # Fails on a change to the lock, how it runs (package files, configs), .prism/, .github/, links, submodules or git's hooks and config, or when git cannot tell.
+          prism fix-guard --base "$HEAD_SHA" --snapshot-file "$RUNNER_TEMP/prism-git-snapshot.json"
+
+      - name: Make the patch
+        id: patch
+        run: |
+          git="git -c core.hooksPath=/dev/null -c core.fsmonitor=false"
+          $git add -A -- . ':!.prism'
+          $git diff --cached --binary "$HEAD_SHA" -- > "$RUNNER_TEMP/fix.patch"
+          if [ -s "$RUNNER_TEMP/fix.patch" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Your agent changed nothing, so no pull request is opened."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Keep the patch for the publish job
+        if: steps.patch.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: prism-fix-patch-${{ matrix.finding }}
+          path: ${{ runner.temp }}/fix.patch
+          retention-days: 1
+
+  publish:
+    # The only job with a write token. Its checkout was never touched by the agent: it applies the patch, runs the guard again, then commits and pushes.
+    needs: [plan, fix]
+    if: ${{ !cancelled() && needs.plan.outputs.ids != '' && needs.plan.outputs.ids != '[]' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # pushes the branch prism-fix/<finding-id>
+      pull-requests: write # opens the draft pull request
+      actions: read # to see whether the fix job kept a patch for this finding
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        finding: ${{ fromJSON(needs.plan.outputs.ids) }}
+    env:
+      E2E_TELEMETRY_DISABLED: "1"
+      DO_NOT_TRACK: "1"
+      PRISM_MODEL_PROVIDER: none
+      FINDING: ${{ matrix.finding }}
+      HEAD_SHA: ${{ needs.plan.outputs.head_sha }}
+      HEAD_BRANCH: ${{ needs.plan.outputs.head_branch }}
+    steps:
+      - name: Check the finding id and look for the patch
+        id: found
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          printf '%s' "$FINDING" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' || { echo "::error::Unexpected finding id."; exit 1; }
+          if gh api "repos/$REPO/actions/runs/$GITHUB_RUN_ID/artifacts" --paginate --jq '.artifacts[].name' | grep -Fxq "prism-fix-patch-$FINDING"; then echo "patch=true" >> "$GITHUB_OUTPUT"; else echo "::notice::No patch was kept for $FINDING (the agent changed nothing, or the guard refused it)."; echo "patch=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Check out the pull request's code (a fresh copy, never touched by the agent)
+        if: steps.found.outputs.patch == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.head_sha }}
+          persist-credentials: false # the push below uses its own address; nothing is written to .git/config
+
+      - name: Download the patch
+        if: steps.found.outputs.patch == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: prism-fix-patch-${{ matrix.finding }}
+          path: ${{ runner.temp }}/patch
+
+      - name: Set up Node
+        if: steps.found.outputs.patch == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - name: Set up uv
+        if: steps.found.outputs.patch == 'true'
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.12.19"
+
+      - name: Get Prism # CHANGE: the same copy and commit as in prism-pr.yml
+        if: steps.found.outputs.patch == 'true'
+        run: |
+          git clone https://github.com/OWNER/prism "$RUNNER_TEMP/prism"
+          git -C "$RUNNER_TEMP/prism" checkout COMMIT_SHA
+          npm install --global "$RUNNER_TEMP/prism/plugin/cli"
+
+      - name: Snapshot git's config and hooks
+        if: steps.found.outputs.patch == 'true'
+        run: prism fix-guard --snapshot --snapshot-file "$RUNNER_TEMP/prism-git-snapshot.json"
+
+      - name: Apply the patch
+        if: steps.found.outputs.patch == 'true'
+        run: |
+          git -c core.hooksPath=/dev/null -c core.fsmonitor=false switch -c "prism-fix/$FINDING"
+          git -c core.hooksPath=/dev/null -c core.fsmonitor=false apply --binary --whitespace=nowarn "$RUNNER_TEMP/patch/fix.patch"
+
+      - name: Guard again (nothing is committed unless this passes)
+        if: steps.found.outputs.patch == 'true'
+        run: prism fix-guard --base "$HEAD_SHA" --snapshot-file "$RUNNER_TEMP/prism-git-snapshot.json"
+
+      - name: Commit
+        if: steps.found.outputs.patch == 'true'
+        run: |
+          git="git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c user.name=prism-fix -c user.email=prism-fix@users.noreply.github.com"
+          $git add -A -- . ':!.prism'
+          $git commit --no-verify -q -m "Fix for Prism finding $FINDING, written by your own coding agent"
+
+      - name: Push the branch
+        if: steps.found.outputs.patch == 'true'
+        env:
+          # PRISM_FIX_TOKEN only when the variable PRISM_FIX_TOKEN_OK is "yes" (see the header); otherwise the default token, and a warning.
+          GH_TOKEN: ${{ (secrets.PRISM_FIX_TOKEN != '' && vars.PRISM_FIX_TOKEN_OK == 'yes') && secrets.PRISM_FIX_TOKEN || github.token }}
+          TOKEN_SET: ${{ secrets.PRISM_FIX_TOKEN != '' }}
+          TOKEN_OK: ${{ vars.PRISM_FIX_TOKEN_OK }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ "$TOKEN_SET" = "true" ] && [ "$TOKEN_OK" != "yes" ]; then
+            echo "::warning::PRISM_FIX_TOKEN is set but the variable PRISM_FIX_TOKEN_OK is not 'yes', so the default token is used. See the header of this file before you set it."
+          fi
+          echo "::add-mask::$GH_TOKEN"
+          # An explicit address that carries the token for this one command: nothing is written to .git/config.
+          git -c core.hooksPath=/dev/null -c core.fsmonitor=false push "https://x-access-token:${GH_TOKEN}@${GITHUB_SERVER_URL#https://}/${REPO}.git" "HEAD:refs/heads/prism-fix/$FINDING"
+
+      - name: Open the DRAFT pull request
+        if: steps.found.outputs.patch == 'true'
+        env:
+          GH_TOKEN: ${{ (secrets.PRISM_FIX_TOKEN != '' && vars.PRISM_FIX_TOKEN_OK == 'yes') && secrets.PRISM_FIX_TOKEN || github.token }}
+          USING_DEFAULT_TOKEN: ${{ !(secrets.PRISM_FIX_TOKEN != '' && vars.PRISM_FIX_TOKEN_OK == 'yes') }}
+          REPO: ${{ github.repository }}
+        run: |
+          cat > "$RUNNER_TEMP/body.md" <<BODY
+          A draft fix for Prism finding $FINDING. Your own coding agent, with your own key, wrote it; Prism did not.
+          Prism's guard found no change to the locks, to how they run (package files, test and TypeScript configs), to prism.scope.toml, .prism/, exploits/, .github/, links or submodules.
+          It did not read the app code the fix changed. Read that change like any other.
+          The normal Prism gate reruns the locks on this branch, in a job that first builds and starts the app code your agent changed, with the test-account secrets in its environment.
+          Code your agent wrote can therefore change what runs before the locks do. Until a person has read the app diff, a passing lock on this branch is not proof that the flaw is fixed.
+          Nothing here is merged for you.
+          BODY
+          gh pr create --draft --repo "$REPO" --base "$HEAD_BRANCH" --head "prism-fix/$FINDING" --title "Prism fix: $FINDING" --body-file "$RUNNER_TEMP/body.md"
+          if [ "$USING_DEFAULT_TOKEN" = "true" ]; then
+            echo "::warning::GitHub will not start the Prism gate on this pull request (the default token was used). Run the locks yourself, or read the header about PRISM_FIX_TOKEN."
+          fi
