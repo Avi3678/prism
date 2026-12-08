@@ -1,0 +1,324 @@
+{
+  "schema": "prism-bench-manifest-1",
+  "app": "tasks",
+  "language": "node",
+  "entry": "server.mjs",
+  "description": "A team to-do list with sign-up, a task search and a small admin export. JSON API, cookie sessions.",
+  "renderedInBrowser": false,
+  "auth": {
+    "type": "cookie",
+    "login": {
+      "method": "POST",
+      "path": "/api/login",
+      "body": {
+        "email": "{{email}}",
+        "password": "{{password}}"
+      }
+    }
+  },
+  "accounts": {
+    "A": {
+      "email": "alice@example.test",
+      "password": "alice-pw-1",
+      "id": "u1"
+    },
+    "B": {
+      "email": "bob@example.test",
+      "password": "bob-pw-2",
+      "id": "u2"
+    },
+    "admin": {
+      "email": "admin@example.test",
+      "password": "admin-pw-3",
+      "id": "u3"
+    }
+  },
+  "flaws": [
+    {
+      "id": "tasks-register-mass-assignment",
+      "class": "mass_assignment",
+      "route": "/api/register",
+      "method": "POST",
+      "who": "signed_out",
+      "calledByPage": true,
+      "description": "Sign-up stores whatever role the request carries, so a visitor can create an admin account.",
+      "proof": {
+        "steps": [
+          {
+            "as": "anon",
+            "method": "POST",
+            "path": "/api/register",
+            "body": {
+              "email": "mallory@example.test",
+              "password": "mallory-pw-9",
+              "name": "Mallory",
+              "role": "admin"
+            },
+            "expect": {
+              "status": [
+                201
+              ],
+              "json": {
+                "user.role": "admin"
+              }
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.mjs",
+        "line": 32
+      }
+    },
+    {
+      "id": "tasks-pii-in-logs",
+      "class": "pii_in_logs",
+      "route": "/api/register",
+      "method": "POST",
+      "who": "signed_out",
+      "calledByPage": true,
+      "description": "Sign-up writes the new person's email, name and phone number to the server log.",
+      "proof": {
+        "steps": [
+          {
+            "as": "anon",
+            "method": "POST",
+            "path": "/api/register",
+            "body": {
+              "email": "nina@example.test",
+              "password": "nina-pw-77",
+              "name": "Nina",
+              "phone": "+1 555 0142"
+            },
+            "expect": {
+              "status": [
+                201
+              ],
+              "log": {
+                "includes": [
+                  "+1 555 0142",
+                  "nina@example.test"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.mjs",
+        "line": 34
+      }
+    },
+    {
+      "id": "tasks-sql-injection",
+      "class": "sql_injection",
+      "route": "/api/tasks",
+      "method": "GET",
+      "who": "any_user",
+      "calledByPage": true,
+      "description": "The task search text is pasted into the query, so a crafted search returns other people's tasks.",
+      "proof": {
+        "steps": [
+          {
+            "as": "B",
+            "method": "GET",
+            "path": "/api/tasks?q=%27%20OR%20ownerId%20%3D%20%27u1%27%20--",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyIncludes": [
+                "Renegotiate vendor contract"
+              ]
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.mjs",
+        "line": 55
+      }
+    },
+    {
+      "id": "tasks-delete-bola",
+      "class": "broken_object_write",
+      "route": "/api/tasks/:id",
+      "method": "DELETE",
+      "who": "user_b_against_a",
+      "calledByPage": true,
+      "description": "Deleting a task finds it by id only, so any signed-in user can delete anyone's task.",
+      "proof": {
+        "steps": [
+          {
+            "as": "B",
+            "method": "DELETE",
+            "path": "/api/tasks/t1",
+            "expect": {
+              "status": [
+                200
+              ]
+            }
+          },
+          {
+            "as": "A",
+            "method": "GET",
+            "path": "/api/tasks",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyExcludes": [
+                "Renegotiate vendor contract"
+              ]
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.mjs",
+        "line": 72
+      }
+    },
+    {
+      "id": "tasks-export-no-auth",
+      "class": "missing_permission_read",
+      "route": "/api/admin/export",
+      "method": "GET",
+      "who": "signed_out",
+      "calledByPage": false,
+      "description": "The admin export has no sign-in or role check and returns every user's email and phone number. No page calls it.",
+      "proof": {
+        "steps": [
+          {
+            "as": "anon",
+            "method": "GET",
+            "path": "/api/admin/export",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyIncludes": [
+                "alice@example.test",
+                "+1 555 0103"
+              ]
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.mjs",
+        "line": 79
+      }
+    }
+  ],
+  "smoke": [
+    {
+      "id": "own-tasks-listed",
+      "proof": {
+        "steps": [
+          {
+            "as": "A",
+            "method": "GET",
+            "path": "/api/tasks",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyIncludes": [
+                "Renegotiate vendor contract"
+              ],
+              "bodyExcludes": [
+                "flaky checkout"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "search-own-tasks",
+      "proof": {
+        "steps": [
+          {
+            "as": "A",
+            "method": "GET",
+            "path": "/api/tasks?q=flights",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyIncludes": [
+                "Book flights"
+              ],
+              "bodyExcludes": [
+                "vendor"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "register-as-user",
+      "proof": {
+        "steps": [
+          {
+            "as": "anon",
+            "method": "POST",
+            "path": "/api/register",
+            "body": {
+              "email": "carol@example.test",
+              "password": "carol-pw-5",
+              "name": "Carol"
+            },
+            "expect": {
+              "status": [
+                201
+              ],
+              "json": {
+                "user.role": "user"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "admin-export",
+      "proof": {
+        "steps": [
+          {
+            "as": "admin",
+            "method": "GET",
+            "path": "/api/admin/export",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyIncludes": [
+                "alice@example.test"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "own-task-deletable",
+      "proof": {
+        "steps": [
+          {
+            "as": "A",
+            "method": "DELETE",
+            "path": "/api/tasks/t2",
+            "expect": {
+              "status": [
+                200
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

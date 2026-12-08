@@ -1,0 +1,37 @@
+id: ai-route-quota
+version: 1
+title: One user can run up your AI bill
+area: abusers
+maps_to: [LLM10, "API4:2023"]
+severity: high
+blocking: false
+applies_when:
+  file_matches: '(^|/)(app/.*route|pages/api/.*)\.[cm]?[jt]sx?$'
+  calls_any: ['from\s+[''"](openai|@anthropic-ai/sdk|ai|@google/generative-ai)[''"]', 'require\(\s*[''"](openai|@anthropic-ai/sdk)[''"]']
+requires:
+  - id: rate-limit
+    label: Calls are rate limited
+    any: ['ratelimit', 'rate-limit', 'rateLimit', 'limiter', 'RateLimiter']
+  - id: token-cap
+    label: Each call has a token cap
+    any: ['max_tokens', 'maxTokens', 'max_output_tokens', 'maxOutputTokens', 'max_completion_tokens']
+  - id: per-user
+    label: Calls are tied to a signed-in user so limits apply per user
+    any: ['auth\.getUser', 'getServerSession', '\bauth\(\)', 'currentUser', '\buserId\b', 'user\.id', 'session\.user']
+agent_instructions: |
+  This route calls a paid AI model. Before it calls the model:
+  1. Require a signed-in user and use their id as the limit key.
+  2. Limit calls per user with rate-limiter-flexible or @upstash/ratelimit, with a monthly quota per plan.
+  3. Set max_tokens on every call so one request cannot cost more than you expect.
+live_proof:
+  engine: k6
+  scenario: Send 200 requests as one test user in one minute.
+  expect: Requests past the limit are refused, and the cost per user stays under the plan's cap.
+speed_budget:
+  route: the AI route
+  p95_added_ms: 30
+  lighter_fix: Use an in-process limiter for a single server, or @upstash/ratelimit at the edge.
+fix:
+  packages: [rate-limiter-flexible, "@upstash/ratelimit"]
+references:
+  - https://genai.owasp.org/llmrisk/llm102025-unbounded-consumption/

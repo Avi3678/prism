@@ -1,0 +1,11 @@
+{
+  "$schema": "https://skills.sh/schemas/skills.sh.schema.json",
+  "notGrouped": "bottom",
+  "groupings": [
+    {
+      "title": "Snare",
+      "description": "Protect a web app with traps, drill them after each change, and handle alerts: tell the person first, change nothing without a yes.",
+      "skills": ["snare", "snare-alerts", "snare-after-change", "snare-attack-files"]
+    }
+  ]
+}

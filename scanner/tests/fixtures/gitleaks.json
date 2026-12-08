@@ -1,0 +1,2 @@
+[{"RuleID": "stripe-access-token", "Description": "Stripe access token", "File": "lib/pay.ts", "StartLine": 12, "Secret": "snarefake012345678", "Commit": "abc123"},
+ {"RuleID": "stripe-access-token", "Description": "Stripe access token", "File": "scripts/seed.ts", "StartLine": 3, "Secret": "snarefake012345678", "Commit": "abc124"}]

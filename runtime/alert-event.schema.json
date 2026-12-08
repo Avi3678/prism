@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://snare.dev/schemas/alert-event.schema.json",
+  "title": "Snare alert log line (snare-alert-1)",
+  "description": "One line of the local alert log: an OCSF Detection Finding (class 2004) with the Snare fields under unmapped.snare.",
+  "type": "object",
+  "required": [
+    "class_uid",
+    "time",
+    "severity",
+    "message",
+    "finding_info",
+    "src_endpoint",
+    "http_request",
+    "unmapped"
+  ],
+  "properties": {
+    "class_uid": {
+      "const": 2004
+    },
+    "time": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "severity": {
+      "type": "string",
+      "minLength": 1
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1
+    },
+    "finding_info": {
+      "type": "object",
+      "required": [
+        "types"
+      ],
+      "properties": {
+        "types": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "src_endpoint": {
+      "type": "object",
+      "required": [
+        "ip"
+      ],
+      "properties": {
+        "ip": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "http_request": {
+      "type": "object"
+    },
+    "unmapped": {
+      "type": "object",
+      "required": [
+        "snare"
+      ],
+      "properties": {
+        "snare": {
+          "type": "object",
+          "required": [
+            "schema",
+            "trap_id",
+            "level",
+            "tags",
+            "app",
+            "version"
+          ],
+          "properties": {
+            "schema": {
+              "const": "snare-alert-1"
+            },
+            "trap_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "level": {
+              "enum": [
+                "probe",
+                "bait",
+                "credential"
+              ]
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "app": {
+              "type": "string",
+              "minLength": 1
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      }
+    }
+  }
+}

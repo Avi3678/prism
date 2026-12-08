@@ -1,0 +1,73 @@
+# Publish snare-security to npm with npm trusted publishing: GitHub's OIDC token proves this workflow ran in this repository, npm
+# exchanges it for a short-lived publish credential and attaches provenance. No npm token is stored anywhere.
+#
+# OFF until the founder sets it up. It does nothing on its own until both are done:
+#   1. on npmjs.com, add a trusted publisher to the snare-security package: GitHub Actions, repository Avi3678/snare, workflow
+#      file npm-publish.yml (npm grants trusted publishing per workflow file, so keep this file name);
+#   2. set the repository variable NPM_PUBLISH_ENABLED to true.
+# Until then every run, a version tag included, skips the job.
+#
+# Runs on a version tag (v1.2.3) that matches plugin/cli/package.json, or by hand from the Actions tab on such a tag. It builds the
+# package the same way a person would (node plugin/cli/pack.mjs), checks it, and publishes that folder. Actions are pinned by SHA.
+name: npm-publish
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: vars.NPM_PUBLISH_ENABLED == 'true' && startsWith(github.ref, 'refs/tags/v')
+    # Must stay GitHub-hosted: npm trusted publishing refuses OIDC tokens from self-hosted runners.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # OIDC for npm trusted publishing and provenance.
+      id-token: write
+    steps:
+      - name: Check out the tagged commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.12.19"
+
+      - name: Check the tag matches the package version, and npm can use trusted publishing
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./plugin/cli/package.json').version")"
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag $GITHUB_REF_NAME does not match version $version in plugin/cli/package.json."
+            exit 1
+          fi
+          # Trusted publishing needs npm 11.5.1 or newer.
+          node -e 'const [a,b,c]=process.argv[1].split(".").map(Number); process.exit(a>11||(a===11&&(b>5||(b===5&&c>=1)))?0:1)' "$(npm --version)" \
+            || { echo "::error::npm $(npm --version) is too old for trusted publishing (11.5.1 or newer)."; exit 1; }
+
+      - name: Build and check the package
+        run: |
+          set -euo pipefail
+          node plugin/cli/pack.mjs "$RUNNER_TEMP/pkg"
+          node plugin/cli/smoke-package.mjs --quick
+
+      - name: Publish to npm with provenance
+        run: npm publish "$RUNNER_TEMP/pkg" --provenance --access public --ignore-scripts

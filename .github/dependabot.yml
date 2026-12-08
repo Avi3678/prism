@@ -1,0 +1,31 @@
+# Weekly dependency updates for the shipped lock files. The pentesting engine lives in its own repository and is not here. Actions stay pinned by commit SHA; Dependabot updates the SHA.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+  - package-ecosystem: "npm"
+    directory: "/runner/e2e"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+  - package-ecosystem: "npm"
+    directory: "/examples/next-app"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+  - package-ecosystem: "uv"
+    directory: "/scanner"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+  - package-ecosystem: "uv"
+    directory: "/bench"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    # The benchmark uses this repository's own engine from ../scanner (a path source), which no registry can resolve.
+    ignore:
+      - dependency-name: "snare-scanner"

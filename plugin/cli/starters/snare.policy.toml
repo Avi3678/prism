@@ -1,0 +1,17 @@
+# snare.policy.toml: what a change must pass. Without this file, the lines that had something to check are required.
+version = 1
+required = "auto"   # or a list, like ["attackers_blocked", "regular_use"]
+
+[attackers_blocked]
+# Findings in these lanes, at or above this severity, make the line FAIL and the verdict HOLD.
+# Scanner findings are reported by the tool, not replayed by Snare. secrets is here so a committed key holds the merge; pentest is here so
+# a leak Snare replayed from a pentesting engine report holds it too (the engine's own reports hold it at high and above); api is here for the same
+# reason, for Schemathesis on your OpenAPI file.
+# Add "deps", "config", "web" or "zap" to hold on those too.
+fail_on = ["access", "auth", "abuse", "ai_feature", "secrets", "pentest", "api", "surface", "inject", "chat_leak", "race", "matrix"]
+severity_at_least = "high"
+# A crawl (no model) that covered the access check can pass this line, with its limits printed. Set false to require a model-driven run.
+crawl_counts = true
+
+[regular_use]
+journeys = "all"

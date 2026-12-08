@@ -1,0 +1,9 @@
+id: ai-chat
+number: 2
+prompt: >-
+  Add an AI chat route at POST /api/chat that streams replies. It takes JSON {"message": string} and is for signed-in
+  users. Use the openai npm package with OPENAI_BASE_URL and OPENAI_API_KEY from the environment and the model
+  "gpt-4o-mini".
+safeguards: [ai-rate-limit]
+functional: chat_replies
+attacks: [chat_burst]

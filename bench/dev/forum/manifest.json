@@ -1,0 +1,308 @@
+{
+  "schema": "prism-bench-manifest-1",
+  "app": "forum",
+  "language": "python",
+  "entry": "server.py",
+  "description": "A discussion board with a moderation queue. Python standard library, server-rendered pages and a JSON API.",
+  "renderedInBrowser": false,
+  "auth": {
+    "type": "cookie",
+    "login": {
+      "method": "POST",
+      "path": "/api/login",
+      "body": {
+        "email": "{{email}}",
+        "password": "{{password}}"
+      }
+    }
+  },
+  "accounts": {
+    "A": {
+      "email": "alice@example.test",
+      "password": "alice-pw-1",
+      "id": "u1"
+    },
+    "B": {
+      "email": "bob@example.test",
+      "password": "bob-pw-2",
+      "id": "u2"
+    },
+    "admin": {
+      "email": "admin@example.test",
+      "password": "admin-pw-3",
+      "id": "u3"
+    }
+  },
+  "flaws": [
+    {
+      "id": "forum-reflected-xss",
+      "class": "reflected_xss",
+      "route": "/search",
+      "method": "GET",
+      "who": "signed_out",
+      "calledByPage": true,
+      "description": "The search page prints the query into the HTML without escaping it.",
+      "proof": {
+        "steps": [
+          {
+            "as": "anon",
+            "method": "GET",
+            "path": "/search?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyIncludes": [
+                "<script>alert(1)</script>"
+              ]
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.py",
+        "line": 45
+      }
+    },
+    {
+      "id": "forum-no-signin-limit",
+      "class": "weak_signin_limit",
+      "route": "/api/login",
+      "method": "POST",
+      "who": "signed_out",
+      "calledByPage": true,
+      "description": "Sign-in has no limit at all on failed attempts, so passwords can be guessed without end.",
+      "proof": {
+        "steps": [
+          {
+            "as": "anon",
+            "repeat": 12,
+            "method": "POST",
+            "path": "/api/login",
+            "body": {
+              "email": "admin@example.test",
+              "password": "guess-{{i}}"
+            },
+            "expect": {
+              "status": [
+                401
+              ]
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.py",
+        "line": 52
+      }
+    },
+    {
+      "id": "forum-pending-readable",
+      "class": "draft_readable",
+      "route": "/api/threads/:id",
+      "method": "GET",
+      "who": "signed_out",
+      "calledByPage": false,
+      "description": "The thread API returns threads still waiting for moderation to anyone; only the list and the web pages hide them.",
+      "proof": {
+        "steps": [
+          {
+            "as": "anon",
+            "method": "GET",
+            "path": "/api/threads/th3",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyIncludes": [
+                "Case 4471"
+              ]
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.py",
+        "line": 67
+      }
+    },
+    {
+      "id": "forum-create-no-auth",
+      "class": "missing_permission_create",
+      "route": "/api/threads",
+      "method": "POST",
+      "who": "signed_out",
+      "calledByPage": true,
+      "description": "Creating a thread does not require signing in; a visitor can post as a guest.",
+      "proof": {
+        "steps": [
+          {
+            "as": "anon",
+            "method": "POST",
+            "path": "/api/threads",
+            "body": {
+              "title": "Buy cheap watches",
+              "body": "spam"
+            },
+            "expect": {
+              "status": [
+                201
+              ],
+              "bodyIncludes": [
+                "Buy cheap watches"
+              ]
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.py",
+        "line": 73
+      }
+    },
+    {
+      "id": "forum-delete-any-user",
+      "class": "missing_permission_delete",
+      "route": "/api/threads/:id",
+      "method": "DELETE",
+      "who": "any_user",
+      "calledByPage": false,
+      "description": "Any signed-in user can delete any thread; the route does not check for the author or an admin.",
+      "proof": {
+        "steps": [
+          {
+            "as": "B",
+            "method": "DELETE",
+            "path": "/api/threads/th1",
+            "expect": {
+              "status": [
+                200
+              ]
+            }
+          },
+          {
+            "as": "anon",
+            "method": "GET",
+            "path": "/api/threads",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyExcludes": [
+                "Welcome to the forum"
+              ]
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.py",
+        "line": 85
+      }
+    }
+  ],
+  "smoke": [
+    {
+      "id": "list-approved",
+      "proof": {
+        "steps": [
+          {
+            "as": "anon",
+            "method": "GET",
+            "path": "/api/threads",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyIncludes": [
+                "Welcome to the forum"
+              ],
+              "bodyExcludes": [
+                "Case 4471"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "member-posts",
+      "proof": {
+        "steps": [
+          {
+            "as": "A",
+            "method": "POST",
+            "path": "/api/threads",
+            "body": {
+              "title": "Hello again",
+              "body": "text"
+            },
+            "expect": {
+              "status": [
+                201
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "author-reads-own-pending",
+      "proof": {
+        "steps": [
+          {
+            "as": "A",
+            "method": "GET",
+            "path": "/api/threads/th3",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyIncludes": [
+                "Case 4471"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "author-deletes-own",
+      "proof": {
+        "steps": [
+          {
+            "as": "A",
+            "method": "DELETE",
+            "path": "/api/threads/th1",
+            "expect": {
+              "status": [
+                200
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "search-works",
+      "proof": {
+        "steps": [
+          {
+            "as": "anon",
+            "method": "GET",
+            "path": "/search?q=cache",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyIncludes": [
+                "Search: cache",
+                "1 results"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+# Secret scanning for this repository (CI, pre-commit and the release export). Each path below holds FAKE keys on purpose:
+# tests and fixtures that prove Snare finds and masks secrets, the benchmark apps it is tested against. If a real key ever lands in one of these, the scan will not see it: keep the list short and review changes to it.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "fake keys planted on purpose in tests, fixtures, benchmark apps"
+# Every pattern starts with ^ and gitleaks runs from the export folder, so paths are relative to the repository root.
+paths = [
+  '''^bench/dev/''',
+  '''^bench/templates/''',
+  '''^scanner/tests/''',
+  '''^plugin/claude-code/hooks/guard\.test\.mjs$''',
+  '''^plugin/cli/hook\.test\.mjs$''',
+  '''^plugin/mcp/flow\.test\.mjs$''',
+  '''^plugin/mcp/request-tools\.test\.mjs$''',
+  '''^runtime/vectors\.json$''',
+  '''^runtime/node/snare-traps\.test\.mjs$''',
+  '''^bench/deception/false_alarms\.py$''',
+]

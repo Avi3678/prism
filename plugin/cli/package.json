@@ -1,0 +1,51 @@
+{
+  "name": "snare-security",
+  "version": "0.2.0",
+  "description": "Open-source traps and tripwires for web apps: decoys and honey credentials that tell you and your coding agent when someone touches them.",
+  "type": "module",
+  "bin": {
+    "snare": "snare.mjs"
+  },
+  "files": [
+    "snare.mjs",
+    "attack.mjs",
+    "attacker.mjs",
+    "scaffold.mjs",
+    "setup.mjs",
+    "register.mjs",
+    "extras.mjs",
+    "detect.mjs",
+    "ask.mjs",
+    "envfile.mjs",
+    "harness.mjs",
+    "login.mjs",
+    "doctor.mjs",
+    "names.mjs",
+    "home.mjs",
+    "tools.mjs",
+    "tools.lock.json",
+    "try.mjs",
+    "try-traps.mjs",
+    "hook.mjs",
+    "map.mjs",
+    "weak.mjs",
+    "scan.mjs",
+    "sandbox.mjs",
+    "drill.mjs",
+    "protect.mjs",
+    "words.mjs",
+    "guide.mjs",
+    "starters",
+    "skills",
+    "guide",
+    "engine",
+    "examples",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "engines": {
+    "node": "^22.22.3 || >=24.8.0"
+  },
+  "license": "Apache-2.0",
+  "private": true
+}

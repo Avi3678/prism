@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/Avi3678/snare/security/advisories/new
+    about: Report privately through GitHub. SECURITY.md has the trust model and response times.
+  - name: Documentation
+    url: https://github.com/Avi3678/snare/blob/main/docs/README.md
+    about: Every command, setting, trap, exit code and limit.

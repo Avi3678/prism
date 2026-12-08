@@ -1,0 +1,19 @@
+{
+  "name": "snare-e2e-harness",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "e2e": "0.25.0",
+    "@e2e-dev/web": "0.17.0",
+    "ai": "7.0.170",
+    "@openrouter/ai-sdk-provider": "3.1.0",
+    "@ai-sdk/anthropic": "4.0.102",
+    "har-to-k6": "0.14.17"
+  },
+  "overrides": {
+    "@openai/codex": "0.166.0",
+    "@anthropic-ai/claude-agent-sdk": "0.3.326",
+    "underscore": "1.13.8",
+    "tmp": "0.2.7"
+  }
+}

@@ -1,0 +1,7 @@
+# Findings accepted on purpose. One reason per entry, with a review date. Trivy applies a plain .trivyignore to every file,
+# so each entry below is repo-wide: do not add an ID here without writing why. Review all entries by 2027-02-26.
+
+# DS-0026, "No HEALTHCHECK defined", scanner/Dockerfile and runner/Dockerfile. The engine API answers GET /health; set the
+# health check in the platform you run it on. Attack runner containers are one-shot jobs that exit when done, so a health probe
+# means nothing for them. Review 2027-02-26.
+DS-0026

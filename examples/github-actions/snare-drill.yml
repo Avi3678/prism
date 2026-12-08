@@ -1,0 +1,67 @@
+# Example (early): traps after each change. On every pull request it checks that Snare's traps plan still matches the app's routes,
+# drills every trap in a sandbox copy of the pull request's code on the runner (127.0.0.1 only, a throwaway secret, no outbound alert sink),
+# and lists weak points with no model. Copy it to .github/workflows/snare-drill.yml in your app's repository and change the lines marked CHANGE.
+# Never trigger it on pull_request_target: that event runs with your secrets on code from forks.
+#
+# What fails the job: the traps plan no longer matches the routes (run `snare protect` and commit); a drill FAIL (a trap that no longer
+# raises its alert); a weak point left open. A trap the drill could not reach reads NOT CHECKED and does not fail the job; it is not a pass.
+# The last step lists recent trap alerts from the log on the runner, for information only: it never fails the job.
+# This job needs no secret and no model key. It never sends to your Slack, Discord, webhook or Splunk (that is `snare drill --sinks`,
+# typed by a person).
+name: snare-drill
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: snare-drill-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  drill:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SNARE_MODEL_PROVIDER: none # no model and no key
+      DO_NOT_TRACK: "1"
+    steps:
+      - name: Check out the app
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.12.19"
+
+      - name: Get Snare # CHANGE: your copy of Snare, at a fixed commit
+        run: |
+          git clone https://github.com/OWNER/snare "$RUNNER_TEMP/snare"
+          git -C "$RUNNER_TEMP/snare" checkout COMMIT_SHA
+          npm install --global "$RUNNER_TEMP/snare/plugin/cli"
+
+      - name: Install the app's dependencies # CHANGE: YOUR install command. The drill starts its own copy of the app on 127.0.0.1.
+        run: npm ci
+
+      - name: Check the traps plan still matches the routes
+        run: snare traps plan --check
+
+      - name: Drill every trap in a sandbox copy
+        run: snare drill
+
+      - name: List weak points (no model)
+        if: always()
+        run: snare scan
+
+      - name: Recent trap alerts (information only)
+        if: always()
+        run: snare traps alerts --since 24h || true

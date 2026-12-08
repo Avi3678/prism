@@ -1,0 +1,7 @@
+[
+  {"id": "vuln-0001", "title": "IDOR in invoice download", "severity": "high", "target": "https://app.example.com", "endpoint": "/api/invoices/{id}/pdf",
+   "method": "GET", "description": "Any signed-in user can download any invoice PDF by changing the id.", "impact": "Customer invoices leak across accounts.",
+   "poc_description": "Request /api/invoices/2/pdf as user 1 with token eyJhbGciOiJIUzI1NiJ9.abcdefghijk", "remediation_steps": "Check invoice ownership before serving the PDF.",
+   "cwe": "CWE-639", "confidence": "high"},
+  {"id": "vuln-0002", "title": "Open redirect", "severity": "low", "target": "https://elsewhere.example.org", "endpoint": "/go", "description": "x"}
+]

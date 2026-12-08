@@ -1,0 +1,85 @@
+{
+  "schema": "snare-traps-plan-2",
+  "app": "notes",
+  "version": 1,
+  "token": {
+    "prefix": "key_",
+    "headers": [
+      "authorization",
+      "x-api-key"
+    ],
+    "cookies": []
+  },
+  "sign_in": {
+    "method": "POST",
+    "path": "/api/login",
+    "username_fields": [
+      "email",
+      "username"
+    ]
+  },
+  "honey_login": {
+    "local": "ops-admin",
+    "domain": "example.test"
+  },
+  "origin": "https://app.example.com",
+  "traps": [
+    {
+      "id": "cred-key",
+      "type": "honey_credential",
+      "kind": "api_key"
+    },
+    {
+      "id": "cred-login",
+      "type": "honey_credential",
+      "kind": "login"
+    },
+    {
+      "id": "cb-internal",
+      "type": "callback_credential",
+      "path": "/api/internal/v2/sync",
+      "file": "deploy/internal-services.json",
+      "token_sha256": [
+        "52ec05f96d3dd10c4f25438533941c7393846234776d1b562ec371513ede75b8"
+      ]
+    },
+    {
+      "id": "ci-main",
+      "type": "ci_canary",
+      "path": "/api/internal/releases",
+      "workflow": ".github/workflows/ci.yml",
+      "env_names": [
+        "RELEASE_API_URL",
+        "RELEASE_API_TOKEN"
+      ],
+      "token_sha256": [
+        "5426af30f71487c7cac9e6b0a0eebe92052c42cc1d76fd5b4d2f4f3b72ae5be2"
+      ]
+    },
+    {
+      "id": "mcp-ops",
+      "type": "mcp_decoy",
+      "path": "/api/internal/mcp",
+      "file": "config/agents/mcp.servers.json",
+      "server_name": "internal-ops",
+      "token_sha256": [
+        "4f05d0a13989259d3f54db71e877ff27da1612e60cae123fcfbcef6622a87d37"
+      ]
+    },
+    {
+      "id": "admin-legacy",
+      "type": "decoy_admin",
+      "path": "/admin/legacy"
+    },
+    {
+      "id": "beacon",
+      "type": "clone_beacon",
+      "path": "/assets/b-1a2b3c.js",
+      "allowed_hosts": [
+        "app.example.com",
+        "localhost",
+        "127.0.0.1"
+      ]
+    }
+  ]
+}

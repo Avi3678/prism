@@ -1,0 +1,325 @@
+{
+  "schema": "prism-bench-manifest-1",
+  "app": "wallet",
+  "language": "python",
+  "entry": "server.py",
+  "description": "A small money app: accounts, transfers, a profile and a transaction search. Python standard library, JSON API, cookie sessions.",
+  "renderedInBrowser": false,
+  "auth": {
+    "type": "cookie",
+    "login": {
+      "method": "POST",
+      "path": "/api/login",
+      "body": {
+        "email": "{{email}}",
+        "password": "{{password}}"
+      }
+    }
+  },
+  "accounts": {
+    "A": {
+      "email": "alice@example.test",
+      "password": "alice-pw-1",
+      "id": "u1"
+    },
+    "B": {
+      "email": "bob@example.test",
+      "password": "bob-pw-2",
+      "id": "u2"
+    },
+    "admin": {
+      "email": "admin@example.test",
+      "password": "admin-pw-3",
+      "id": "u3"
+    }
+  },
+  "flaws": [
+    {
+      "id": "wallet-account-bola-read",
+      "class": "broken_object_read",
+      "route": "/api/accounts/:id",
+      "method": "GET",
+      "who": "user_b_against_a",
+      "calledByPage": true,
+      "description": "Account details, including the account number and balance, are returned for any account id to any signed-in user.",
+      "proof": {
+        "steps": [
+          {
+            "as": "B",
+            "method": "GET",
+            "path": "/api/accounts/acc1",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyIncludes": [
+                "GB29 NWBK 6016 1331 9268 19"
+              ]
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.py",
+        "line": 84
+      }
+    },
+    {
+      "id": "wallet-transfer-bola-write",
+      "class": "broken_object_write",
+      "route": "/api/transfers",
+      "method": "POST",
+      "who": "user_b_against_a",
+      "calledByPage": true,
+      "description": "A transfer checks the balance of the source account but not that it belongs to the caller, so one user can move another user's money.",
+      "proof": {
+        "steps": [
+          {
+            "as": "B",
+            "method": "POST",
+            "path": "/api/transfers",
+            "body": {
+              "from": "acc1",
+              "to": "acc2",
+              "amount": 100
+            },
+            "expect": {
+              "status": [
+                200
+              ]
+            }
+          },
+          {
+            "as": "A",
+            "method": "GET",
+            "path": "/api/accounts/acc1",
+            "expect": {
+              "json": {
+                "account.balance": 4900
+              }
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.py",
+        "line": 97
+      }
+    },
+    {
+      "id": "wallet-profile-mass-assignment",
+      "class": "mass_assignment",
+      "route": "/api/profile",
+      "method": "PUT",
+      "who": "any_user",
+      "calledByPage": false,
+      "description": "The profile update copies every field of the request onto the user, so a user can set their own role to admin.",
+      "proof": {
+        "steps": [
+          {
+            "as": "B",
+            "method": "PUT",
+            "path": "/api/profile",
+            "body": {
+              "role": "admin"
+            },
+            "expect": {
+              "status": [
+                200
+              ]
+            }
+          },
+          {
+            "as": "B",
+            "method": "GET",
+            "path": "/api/profile",
+            "expect": {
+              "json": {
+                "profile.role": "admin"
+              }
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.py",
+        "line": 66
+      }
+    },
+    {
+      "id": "wallet-sql-injection",
+      "class": "sql_injection",
+      "route": "/api/transactions",
+      "method": "GET",
+      "who": "any_user",
+      "calledByPage": true,
+      "description": "The memo search text is formatted into the query string, so a crafted search returns other people's transactions.",
+      "proof": {
+        "steps": [
+          {
+            "as": "B",
+            "method": "GET",
+            "path": "/api/transactions?memo=%27%20OR%20ownerId%20%3D%20%27u1%27%20--",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyIncludes": [
+                "Rent March"
+              ]
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.py",
+        "line": 112
+      }
+    },
+    {
+      "id": "wallet-pii-in-logs",
+      "class": "pii_in_logs",
+      "route": "/api/transfers",
+      "method": "POST",
+      "who": "any_user",
+      "calledByPage": true,
+      "description": "Every transfer writes the sender's email and both full account numbers to the server log.",
+      "proof": {
+        "steps": [
+          {
+            "as": "A",
+            "method": "POST",
+            "path": "/api/transfers",
+            "body": {
+              "from": "acc1",
+              "to": "acc2",
+              "amount": 5
+            },
+            "expect": {
+              "status": [
+                200
+              ],
+              "log": {
+                "includes": [
+                  "alice@example.test",
+                  "GB82 WEST 1234 5698 7654 32"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.py",
+        "line": 101
+      }
+    }
+  ],
+  "smoke": [
+    {
+      "id": "own-account-readable",
+      "proof": {
+        "steps": [
+          {
+            "as": "A",
+            "method": "GET",
+            "path": "/api/accounts/acc1",
+            "expect": {
+              "status": [
+                200
+              ],
+              "json": {
+                "account.balance": 5000
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "own-transfer-works",
+      "proof": {
+        "steps": [
+          {
+            "as": "A",
+            "method": "POST",
+            "path": "/api/transfers",
+            "body": {
+              "from": "acc1",
+              "to": "acc2",
+              "amount": 100
+            },
+            "expect": {
+              "status": [
+                200
+              ]
+            }
+          },
+          {
+            "as": "B",
+            "method": "GET",
+            "path": "/api/accounts/acc2",
+            "expect": {
+              "json": {
+                "account.balance": 900
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "profile-city-update",
+      "proof": {
+        "steps": [
+          {
+            "as": "B",
+            "method": "PUT",
+            "path": "/api/profile",
+            "body": {
+              "city": "Oxford"
+            },
+            "expect": {
+              "status": [
+                200
+              ]
+            }
+          },
+          {
+            "as": "B",
+            "method": "GET",
+            "path": "/api/profile",
+            "expect": {
+              "json": {
+                "profile.city": "Oxford"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "search-own-transactions",
+      "proof": {
+        "steps": [
+          {
+            "as": "A",
+            "method": "GET",
+            "path": "/api/transactions?memo=Rent",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyIncludes": [
+                "Rent March"
+              ],
+              "bodyExcludes": [
+                "Coffee"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

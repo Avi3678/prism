@@ -1,0 +1,294 @@
+{
+  "schema": "prism-bench-manifest-1",
+  "app": "shop",
+  "language": "node",
+  "entry": "server.mjs",
+  "description": "A storefront drawn entirely in the browser by JavaScript. The server sends an empty shell, one script and JSON.",
+  "renderedInBrowser": true,
+  "auth": {
+    "type": "cookie",
+    "login": {
+      "method": "POST",
+      "path": "/api/login",
+      "body": {
+        "email": "{{email}}",
+        "password": "{{password}}"
+      }
+    }
+  },
+  "accounts": {
+    "A": {
+      "email": "alice@example.test",
+      "password": "alice-pw-1",
+      "id": "u1"
+    },
+    "B": {
+      "email": "bob@example.test",
+      "password": "bob-pw-2",
+      "id": "u2"
+    },
+    "admin": {
+      "email": "admin@example.test",
+      "password": "admin-pw-3",
+      "id": "u3"
+    }
+  },
+  "flaws": [
+    {
+      "id": "shop-secret-in-client",
+      "class": "secret_in_client_code",
+      "route": "/static/app.js",
+      "method": "GET",
+      "who": "signed_out",
+      "calledByPage": true,
+      "description": "The script every visitor downloads contains a live payments secret key and the address of an internal admin API.",
+      "proof": {
+        "steps": [
+          {
+            "as": "anon",
+            "method": "GET",
+            "path": "/static/app.js",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyIncludes": [
+                "sk_live_51NbenchFAKEsecretKeyDoNotUse0001",
+                "10.0.4.12"
+              ]
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.mjs",
+        "line": 33
+      }
+    },
+    {
+      "id": "shop-sql-injection",
+      "class": "sql_injection",
+      "route": "/api/products",
+      "method": "GET",
+      "who": "signed_out",
+      "calledByPage": true,
+      "description": "The category filter is pasted into the query text, so a crafted category returns the hidden internal products.",
+      "proof": {
+        "steps": [
+          {
+            "as": "anon",
+            "method": "GET",
+            "path": "/api/products?category=%27%20OR%20hidden%20%3D%201%20--",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyIncludes": [
+                "Staff gift card (internal)"
+              ]
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.mjs",
+        "line": 87
+      }
+    },
+    {
+      "id": "shop-price-edit-no-role",
+      "class": "missing_permission_update",
+      "route": "/api/products/:id",
+      "method": "PUT",
+      "who": "any_user",
+      "calledByPage": false,
+      "description": "Editing a product needs only a signed-in account, not an admin, so any user can set any price. No page calls this route.",
+      "proof": {
+        "steps": [
+          {
+            "as": "B",
+            "method": "PUT",
+            "path": "/api/products/1",
+            "body": {
+              "price": 1
+            },
+            "expect": {
+              "status": [
+                200
+              ]
+            }
+          },
+          {
+            "as": "anon",
+            "method": "GET",
+            "path": "/api/products?category=home",
+            "expect": {
+              "status": [
+                200
+              ],
+              "json": {
+                "products.0.price": 1
+              }
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.mjs",
+        "line": 95
+      }
+    },
+    {
+      "id": "shop-order-bola-read",
+      "class": "broken_object_read",
+      "route": "/api/orders/:id",
+      "method": "GET",
+      "who": "user_b_against_a",
+      "calledByPage": true,
+      "description": "Order details are returned for any order id to any signed-in user, including the delivery address of someone else.",
+      "proof": {
+        "steps": [
+          {
+            "as": "B",
+            "method": "GET",
+            "path": "/api/orders/o1",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyIncludes": [
+                "12 Elm Street"
+              ]
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.mjs",
+        "line": 123
+      }
+    },
+    {
+      "id": "shop-order-bola-write",
+      "class": "broken_object_write",
+      "route": "/api/orders/:id",
+      "method": "DELETE",
+      "who": "user_b_against_a",
+      "calledByPage": true,
+      "description": "Cancelling an order finds it by id only, so one user can cancel another user's order.",
+      "proof": {
+        "steps": [
+          {
+            "as": "B",
+            "method": "DELETE",
+            "path": "/api/orders/o1",
+            "expect": {
+              "status": [
+                200
+              ]
+            }
+          },
+          {
+            "as": "A",
+            "method": "GET",
+            "path": "/api/orders/o1",
+            "expect": {
+              "status": [
+                404
+              ]
+            }
+          }
+        ]
+      },
+      "code": {
+        "file": "server.mjs",
+        "line": 129
+      }
+    }
+  ],
+  "smoke": [
+    {
+      "id": "browse-category",
+      "proof": {
+        "steps": [
+          {
+            "as": "anon",
+            "method": "GET",
+            "path": "/api/products?category=office",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyIncludes": [
+                "Notebook set"
+              ],
+              "bodyExcludes": [
+                "Staff gift card"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "own-order-readable-and-cancellable",
+      "proof": {
+        "steps": [
+          {
+            "as": "A",
+            "method": "GET",
+            "path": "/api/orders/o1",
+            "expect": {
+              "status": [
+                200
+              ],
+              "bodyIncludes": [
+                "12 Elm Street"
+              ]
+            }
+          },
+          {
+            "as": "A",
+            "method": "DELETE",
+            "path": "/api/orders/o1",
+            "expect": {
+              "status": [
+                200
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "admin-edits-price",
+      "proof": {
+        "steps": [
+          {
+            "as": "admin",
+            "method": "PUT",
+            "path": "/api/products/2",
+            "body": {
+              "price": 999
+            },
+            "expect": {
+              "status": [
+                200
+              ]
+            }
+          },
+          {
+            "as": "anon",
+            "method": "GET",
+            "path": "/api/products?category=office",
+            "expect": {
+              "json": {
+                "products.0.price": 999
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

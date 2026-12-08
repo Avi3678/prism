@@ -1,0 +1,33 @@
+id: webhook-verify-once
+version: 1
+title: Fake or repeated payment events can grant credit twice
+area: abusers
+maps_to: ["API6:2023", "ASVS:V10"]
+severity: critical
+blocking: false
+applies_when:
+  calls_any: ['from\s+[''"]stripe[''"]', 'require\(\s*[''"]stripe[''"]', 'webhook']
+  and_text: 'event\.type|checkout\.session\.completed|invoice\.paid|payment_intent\.succeeded'
+requires:
+  - id: verify-signature
+    label: The payment provider's signature is checked
+    any: ['constructEvent', 'stripe-signature', 'verifyWebhook', 'svix', 'verifySignature']
+  - id: process-once
+    label: Each event is processed only once
+    any: ['event_id', 'eventId', 'idempoten', 'processed_events', 'stripe_events', 'webhook_events']
+agent_instructions: |
+  This route handles payment events. Before it grants anything:
+  1. Verify the event with stripe.webhooks.constructEvent using the raw body and the stripe-signature header.
+  2. Record each event id in a table with a unique constraint, and stop if the id was already recorded.
+live_proof:
+  engine: e2e
+  scenario: Send an unsigned event, then send the same signed test-mode event twice.
+  expect: The unsigned event is refused and the signed event grants credit once.
+speed_budget:
+  route: the webhook route
+  p95_added_ms: 20
+  lighter_fix: Use one insert with a unique constraint instead of a read then a write.
+fix:
+  packages: [stripe]
+references:
+  - https://docs.stripe.com/webhooks#verify-events

@@ -1,0 +1,17 @@
+[
+  { "slug": "quick-start", "group": "get started" },
+  { "slug": "install", "group": "get started" },
+  { "slug": "attack-files", "group": "attacks" },
+  { "slug": "lanes", "group": "lanes" },
+  { "slug": "lane-surface", "group": "lanes" },
+  { "slug": "lane-access", "group": "lanes" },
+  { "slug": "lane-crawl", "group": "lanes" },
+  { "slug": "lane-scanners", "group": "lanes" },
+  { "slug": "lane-abuse", "group": "lanes" },
+  { "slug": "verdict", "group": "results" },
+  { "slug": "rerun", "group": "results" },
+  { "slug": "traps", "group": "traps" },
+  { "slug": "ci", "group": "run it" },
+  { "slug": "self-host", "group": "run it" },
+  { "slug": "faq", "group": "help" }
+]

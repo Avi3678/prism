@@ -1,0 +1,27 @@
+# Snare run on Snare: the repository lanes only (no app address needed).
+version = 1
+lanes = ["secrets", "deps", "config"]
+
+# Places where Snare's own tests plant FAKE keys on purpose, to prove the secrets lane and the redaction work.
+# The secrets and config lanes skip these. Each holds test values only.
+# If a real key ever lands in one of these, Snare will not see it: keep the list short and review changes to it.
+exclude_paths = [
+  # Scanner tests and fixtures feed fake keys to the lanes, the redaction and the card text.
+  "scanner/tests",
+  # The Claude Code guard test uses fake keys to prove the command guard blocks them.
+  "plugin/claude-code/hooks/guard.test.mjs",
+  # The agent-loop hook test feeds fake passwords and tokens to prove the verdict text masks them.
+  "plugin/cli/hook.test.mjs",
+  # The after-change tools' test feeds fake keys and a fake password to prove the notes mask them.
+  "plugin/mcp/flow.test.mjs",
+  # The request tool's wrapper test feeds a fake key through a pretend answer to prove the agent never sees it.
+  "plugin/mcp/request-tools.test.mjs",
+  # The traps runtime test vectors and its Node test hold made-up secrets to prove the traps catch and mask them.
+  "runtime/vectors.json",
+  "runtime/node/snare-traps.test.mjs",
+  # The deception benchmark's false-alarm check plants a made-up secret on purpose.
+  "bench/deception/false_alarms.py",
+  # The benchmark apps plant fake keys on purpose so Snare has flaws to find.
+  "bench/dev",
+  "bench/templates",
+]

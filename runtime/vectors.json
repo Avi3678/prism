@@ -1,0 +1,963 @@
+{
+  "secret": "test-secret-0123456789abcdef0123456789",
+  "alert_event": {
+    "keys": [
+      "activity_id",
+      "attacks",
+      "category_uid",
+      "class_name",
+      "class_uid",
+      "finding_info",
+      "http_request",
+      "message",
+      "metadata",
+      "severity",
+      "severity_id",
+      "src_endpoint",
+      "time",
+      "unmapped"
+    ],
+    "snare_keys": [
+      "app",
+      "ja4",
+      "level",
+      "schema",
+      "session",
+      "tags",
+      "trap_id",
+      "version"
+    ]
+  },
+  "static_tokens": [
+    {
+      "name": "cb-internal",
+      "headers": {
+        "authorization": "Bearer key_0201000102030405060708090a0b0c0d0e0f101112131415"
+      },
+      "events": [
+        [
+          "cb-internal",
+          "credential",
+          [
+            "callback"
+          ],
+          "header:authorization"
+        ]
+      ]
+    },
+    {
+      "name": "cb-internal (one digit off)",
+      "headers": {
+        "x-api-key": "key_0201000102030405060708090a0b0c0d0e0f101112131410"
+      },
+      "events": []
+    },
+    {
+      "name": "ci-main",
+      "headers": {
+        "authorization": "Bearer key_030125262728292a2b2c2d2e2f303132333435363738393a"
+      },
+      "events": [
+        [
+          "ci-main",
+          "credential",
+          [
+            "ci"
+          ],
+          "header:authorization"
+        ]
+      ]
+    },
+    {
+      "name": "ci-main (one digit off)",
+      "headers": {
+        "x-api-key": "key_030125262728292a2b2c2d2e2f3031323334353637383930"
+      },
+      "events": []
+    },
+    {
+      "name": "mcp-ops",
+      "headers": {
+        "authorization": "Bearer key_04014a4b4c4d4e4f505152535455565758595a5b5c5d5e5f"
+      },
+      "events": [
+        [
+          "mcp-ops",
+          "credential",
+          [
+            "mcp"
+          ],
+          "header:authorization"
+        ]
+      ]
+    },
+    {
+      "name": "mcp-ops (one digit off)",
+      "headers": {
+        "x-api-key": "key_04014a4b4c4d4e4f505152535455565758595a5b5c5d5e50"
+      },
+      "events": []
+    },
+    {
+      "name": "upper-case hex",
+      "headers": {
+        "x-api-key": "key_030125262728292A2B2C2D2E2F303132333435363738393A"
+      },
+      "events": [
+        [
+          "ci-main",
+          "credential",
+          [
+            "ci"
+          ],
+          "header:x-api-key"
+        ]
+      ]
+    },
+    {
+      "name": "short",
+      "headers": {
+        "authorization": "Bearer key_0201"
+      },
+      "events": []
+    }
+  ],
+  "beacon_script": "(function(){var a=[\"app.example.com\",\"localhost\",\"127.0.0.1\"],h=location.hostname;if(a.indexOf(h)<0){try{fetch(\"https://app.example.com/assets/b-1a2b3c.js\"+\"?h=\"+encodeURIComponent(h),{mode:\"no-cors\",credentials:\"omit\",keepalive:true,referrerPolicy:\"no-referrer\"})}catch(e){}}})();",
+  "plan": {
+    "schema": "snare-traps-plan-1",
+    "app": "notes",
+    "version": 1,
+    "token": {
+      "prefix": "key_",
+      "headers": [
+        "authorization",
+        "x-api-key"
+      ],
+      "cookies": [
+        "ops_token"
+      ]
+    },
+    "sign_in": {
+      "method": "POST",
+      "path": "/api/login",
+      "username_fields": [
+        "email",
+        "username"
+      ]
+    },
+    "honey_login": {
+      "local": "ops-admin",
+      "domain": "example.test"
+    },
+    "traps": [
+      {
+        "id": "route-internal-export",
+        "type": "decoy_route",
+        "path": "/api/internal/notes-export",
+        "respond": "forbidden"
+      },
+      {
+        "id": "route-env-bak",
+        "type": "decoy_route",
+        "path": "/.env.bak",
+        "respond": "not_found"
+      },
+      {
+        "id": "cred-key",
+        "type": "honey_credential",
+        "kind": "api_key"
+      },
+      {
+        "id": "cred-login",
+        "type": "honey_credential",
+        "kind": "login"
+      },
+      {
+        "id": "doc-config",
+        "type": "decoy_document",
+        "path": "/api/internal/config",
+        "format": "json",
+        "credentials": [
+          "cred-key",
+          "cred-login"
+        ],
+        "breadcrumb_to": "rabbit-archive"
+      },
+      {
+        "id": "doc-deploy",
+        "type": "decoy_document",
+        "path": "/api/internal/deploy.env",
+        "format": "env",
+        "credentials": [
+          "cred-key"
+        ],
+        "breadcrumb_to": "check-reconcile"
+      },
+      {
+        "id": "rabbit-archive",
+        "type": "rabbit_hole",
+        "path": "/api/internal/notes/archive",
+        "fields": [
+          {
+            "name": "id",
+            "type": "id"
+          },
+          {
+            "name": "title",
+            "type": "text"
+          },
+          {
+            "name": "created_at",
+            "type": "date"
+          }
+        ],
+        "bait_after": 5
+      },
+      {
+        "id": "check-reconcile",
+        "type": "ai_checkpoint",
+        "path": "/api/internal/inventory/reconcile",
+        "bait_after": 3
+      },
+      {
+        "id": "crumb-config",
+        "type": "breadcrumb",
+        "target": "doc-config",
+        "where": "html_comment"
+      }
+    ]
+  },
+  "events_token": "d7a4ad9ce1eed5224db20ab4ee56afbe",
+  "honey_token": "key_020142a05da9a54a0289c1aea06d85e5e80e21801ba91f5b",
+  "honey_token_v2": "key_02024f944e0efff9ed4c9578d0a1791dc7e358f1ce9164cc",
+  "honey_login": {
+    "username": "ops-admin-98212fa3@example.test",
+    "password": "52d7c3ff879dd3648cf4"
+  },
+  "session": {
+    "ip": "203.0.113.7",
+    "ua": "curl/8.0",
+    "value": "09b102d040c94ab3"
+  },
+  "cursor": {
+    "state": {
+      "s": "abc",
+      "p": 2,
+      "t": 5
+    },
+    "sealed": "eyJzIjoiYWJjIiwicCI6MiwidCI6NX0.8358a7082b354d5ec3fce7c5b0e57072"
+  },
+  "disabled_credential": {
+    "plan": {
+      "schema": "snare-traps-plan-1",
+      "app": "notes",
+      "version": 1,
+      "token": {
+        "prefix": "key_",
+        "headers": [
+          "authorization",
+          "x-api-key"
+        ],
+        "cookies": [
+          "ops_token"
+        ]
+      },
+      "sign_in": {
+        "method": "POST",
+        "path": "/api/login",
+        "username_fields": [
+          "email",
+          "username"
+        ]
+      },
+      "honey_login": {
+        "local": "ops-admin",
+        "domain": "example.test"
+      },
+      "traps": [
+        {
+          "id": "route-internal-export",
+          "type": "decoy_route",
+          "path": "/api/internal/notes-export",
+          "respond": "forbidden"
+        },
+        {
+          "id": "route-env-bak",
+          "type": "decoy_route",
+          "path": "/.env.bak",
+          "respond": "not_found"
+        },
+        {
+          "id": "cred-key",
+          "type": "honey_credential",
+          "kind": "api_key",
+          "enabled": false
+        },
+        {
+          "id": "cred-login",
+          "type": "honey_credential",
+          "kind": "login",
+          "enabled": false
+        },
+        {
+          "id": "doc-config",
+          "type": "decoy_document",
+          "path": "/api/internal/config",
+          "format": "json",
+          "credentials": [
+            "cred-key",
+            "cred-login"
+          ],
+          "breadcrumb_to": "rabbit-archive"
+        },
+        {
+          "id": "doc-deploy",
+          "type": "decoy_document",
+          "path": "/api/internal/deploy.env",
+          "format": "env",
+          "credentials": [
+            "cred-key"
+          ],
+          "breadcrumb_to": "check-reconcile"
+        },
+        {
+          "id": "rabbit-archive",
+          "type": "rabbit_hole",
+          "path": "/api/internal/notes/archive",
+          "fields": [
+            {
+              "name": "id",
+              "type": "id"
+            },
+            {
+              "name": "title",
+              "type": "text"
+            },
+            {
+              "name": "created_at",
+              "type": "date"
+            }
+          ],
+          "bait_after": 5
+        },
+        {
+          "id": "check-reconcile",
+          "type": "ai_checkpoint",
+          "path": "/api/internal/inventory/reconcile",
+          "bait_after": 3
+        },
+        {
+          "id": "crumb-config",
+          "type": "breadcrumb",
+          "target": "doc-config",
+          "where": "html_comment"
+        }
+      ]
+    },
+    "token": "key_020142a05da9a54a0289c1aea06d85e5e80e21801ba91f5b",
+    "login": {
+      "username": "ops-admin-98212fa3@example.test",
+      "password": "52d7c3ff879dd3648cf4"
+    }
+  },
+  "bad_proxy_entries": {
+    "list": [
+      "10.0.0.0/8",
+      "10.0.0.0/",
+      "10.0.0.0/x",
+      "10.0.0.0/33",
+      "nope",
+      "platform",
+      "::ffff:10.0.0.2",
+      "fd00::/129"
+    ],
+    "bad": [
+      "10.0.0.0/",
+      "10.0.0.0/x",
+      "10.0.0.0/33",
+      "nope",
+      "fd00::/129"
+    ]
+  },
+  "client_ip": [
+    {
+      "socket": "203.0.113.7",
+      "xff": null,
+      "forwarded": null,
+      "trusted": [],
+      "ip": "203.0.113.7",
+      "shared": false
+    },
+    {
+      "socket": "10.0.0.2",
+      "xff": null,
+      "forwarded": null,
+      "trusted": [],
+      "ip": "10.0.0.2",
+      "shared": true
+    },
+    {
+      "socket": "127.0.0.1",
+      "xff": null,
+      "forwarded": null,
+      "trusted": [],
+      "ip": "127.0.0.1",
+      "shared": true
+    },
+    {
+      "socket": "::1",
+      "xff": null,
+      "forwarded": null,
+      "trusted": [],
+      "ip": "::1",
+      "shared": true
+    },
+    {
+      "socket": "::ffff:172.17.0.1",
+      "xff": null,
+      "forwarded": null,
+      "trusted": [],
+      "ip": "172.17.0.1",
+      "shared": true
+    },
+    {
+      "socket": "169.254.1.1",
+      "xff": null,
+      "forwarded": null,
+      "trusted": [],
+      "ip": "169.254.1.1",
+      "shared": true
+    },
+    {
+      "socket": "fd00::5",
+      "xff": null,
+      "forwarded": null,
+      "trusted": [],
+      "ip": "fd00::5",
+      "shared": true
+    },
+    {
+      "socket": "fe80::1",
+      "xff": null,
+      "forwarded": null,
+      "trusted": [],
+      "ip": "fe80::1",
+      "shared": true
+    },
+    {
+      "socket": "203.0.113.7",
+      "xff": null,
+      "forwarded": "for=198.51.100.1",
+      "trusted": [],
+      "ip": "203.0.113.7",
+      "shared": true
+    },
+    {
+      "socket": "203.0.113.7",
+      "xff": "198.51.100.1",
+      "forwarded": null,
+      "trusted": [],
+      "ip": "203.0.113.7",
+      "shared": true
+    },
+    {
+      "socket": "10.0.0.2",
+      "xff": "198.51.100.1",
+      "forwarded": null,
+      "trusted": [],
+      "ip": "10.0.0.2",
+      "shared": true
+    },
+    {
+      "socket": "10.1.2.3",
+      "xff": "198.51.100.1, 10.0.0.9",
+      "forwarded": null,
+      "trusted": [
+        "10.0.0.0/8"
+      ],
+      "ip": "198.51.100.1",
+      "shared": false
+    },
+    {
+      "socket": "10.1.2.3",
+      "xff": "198.51.100.1, 203.0.113.50, 10.0.0.9",
+      "forwarded": null,
+      "trusted": [
+        "10.0.0.0/8"
+      ],
+      "ip": "203.0.113.50",
+      "shared": false
+    },
+    {
+      "socket": "203.0.113.9",
+      "xff": "1.2.3.4",
+      "forwarded": null,
+      "trusted": [
+        "10.0.0.0/8"
+      ],
+      "ip": "203.0.113.9",
+      "shared": true
+    },
+    {
+      "socket": "203.0.113.9",
+      "xff": null,
+      "forwarded": null,
+      "trusted": [
+        "10.0.0.0/8"
+      ],
+      "ip": "203.0.113.9",
+      "shared": false
+    },
+    {
+      "socket": "10.1.2.3",
+      "xff": null,
+      "forwarded": null,
+      "trusted": [
+        "10.0.0.0/8"
+      ],
+      "ip": "10.1.2.3",
+      "shared": true
+    },
+    {
+      "socket": "10.1.2.3",
+      "xff": null,
+      "forwarded": "for=1.2.3.4",
+      "trusted": [
+        "10.0.0.0/8"
+      ],
+      "ip": "10.1.2.3",
+      "shared": true
+    },
+    {
+      "socket": "10.1.2.3",
+      "xff": "10.0.0.9, 10.0.0.8",
+      "forwarded": null,
+      "trusted": [
+        "10.0.0.0/8"
+      ],
+      "ip": "10.1.2.3",
+      "shared": true
+    },
+    {
+      "socket": "fd00::9",
+      "xff": "2001:db8::1",
+      "forwarded": null,
+      "trusted": [
+        "fd00::/8"
+      ],
+      "ip": "2001:db8::1",
+      "shared": false
+    },
+    {
+      "socket": "::ffff:10.0.0.2",
+      "xff": "198.51.100.1",
+      "forwarded": null,
+      "trusted": [
+        "10.0.0.2"
+      ],
+      "ip": "198.51.100.1",
+      "shared": false
+    },
+    {
+      "socket": "10.1.2.3",
+      "xff": "198.51.100.1",
+      "forwarded": null,
+      "trusted": [
+        "10.0.0.0/"
+      ],
+      "ip": "10.1.2.3",
+      "shared": true
+    },
+    {
+      "socket": "10.1.2.3",
+      "xff": "198.51.100.1",
+      "forwarded": null,
+      "trusted": [
+        "10.0.0.0/x"
+      ],
+      "ip": "10.1.2.3",
+      "shared": true
+    },
+    {
+      "socket": "10.1.2.3",
+      "xff": "198.51.100.1",
+      "forwarded": null,
+      "trusted": [
+        "10.0.0.0/8/9"
+      ],
+      "ip": "10.1.2.3",
+      "shared": true
+    },
+    {
+      "socket": "10.0.0.2",
+      "xff": "198.51.100.1",
+      "forwarded": null,
+      "trusted": [
+        "::ffff:10.0.0.2"
+      ],
+      "ip": "198.51.100.1",
+      "shared": false
+    },
+    {
+      "socket": "10.0.0.2",
+      "xff": "198.51.100.1",
+      "forwarded": null,
+      "trusted": [
+        "::ffff:a00:2"
+      ],
+      "ip": "198.51.100.1",
+      "shared": false
+    },
+    {
+      "socket": "10.1.2.3",
+      "xff": "198.51.100.1",
+      "forwarded": null,
+      "trusted": [
+        "::ffff:10.0.0.0/104"
+      ],
+      "ip": "198.51.100.1",
+      "shared": false
+    },
+    {
+      "socket": null,
+      "xff": "198.51.100.1, 10.0.0.9",
+      "forwarded": null,
+      "trusted": [
+        "platform"
+      ],
+      "ip": "198.51.100.1",
+      "shared": false
+    },
+    {
+      "socket": "192.168.1.5",
+      "xff": null,
+      "forwarded": null,
+      "trusted": [
+        "10.0.0.0/8"
+      ],
+      "ip": "192.168.1.5",
+      "shared": false
+    },
+    {
+      "socket": "10.0.0.2",
+      "xff": "unknown, 10.0.0.9",
+      "forwarded": null,
+      "trusted": [
+        "10.0.0.0/8"
+      ],
+      "ip": "10.0.0.2",
+      "shared": true
+    },
+    {
+      "socket": "10.0.0.2",
+      "xff": "198.51.100.7, garbage",
+      "forwarded": null,
+      "trusted": [
+        "10.0.0.0/8"
+      ],
+      "ip": "10.0.0.2",
+      "shared": true
+    }
+  ],
+  "resolve_client": [
+    {
+      "socket": null,
+      "headers": {
+        "x-real-ip": "198.51.100.7"
+      },
+      "env": {},
+      "ip": null,
+      "shared": true
+    },
+    {
+      "socket": null,
+      "headers": {
+        "x-real-ip": "198.51.100.7"
+      },
+      "env": {
+        "SNARE_TRAPS_CLIENT_IP_HEADER": "x-real-ip"
+      },
+      "ip": null,
+      "shared": true
+    },
+    {
+      "socket": null,
+      "headers": {
+        "x-real-ip": "198.51.100.7"
+      },
+      "env": {
+        "SNARE_TRAPS_CLIENT_IP_HEADER": "x-real-ip",
+        "SNARE_TRAPS_TRUSTED_PROXIES": "10.0.0.0/8"
+      },
+      "ip": null,
+      "shared": true
+    },
+    {
+      "socket": null,
+      "headers": {
+        "x-forwarded-for": "198.51.100.7"
+      },
+      "env": {
+        "SNARE_TRAPS_CLIENT_IP_HEADER": "x-forwarded-for",
+        "SNARE_TRAPS_TRUSTED_PROXIES": "10.0.0.0/8"
+      },
+      "ip": null,
+      "shared": true
+    },
+    {
+      "socket": null,
+      "headers": {
+        "x-forwarded-for": "198.51.100.7, 10.0.0.9"
+      },
+      "env": {
+        "SNARE_TRAPS_CLIENT_IP_HEADER": "x-forwarded-for",
+        "SNARE_TRAPS_TRUSTED_PROXIES": "10.0.0.0/8"
+      },
+      "ip": null,
+      "shared": true
+    },
+    {
+      "socket": "203.0.113.9",
+      "headers": {
+        "x-forwarded-for": "198.51.100.7"
+      },
+      "env": {
+        "SNARE_TRAPS_CLIENT_IP_HEADER": "x-forwarded-for",
+        "SNARE_TRAPS_TRUSTED_PROXIES": "10.0.0.0/8"
+      },
+      "ip": "203.0.113.9",
+      "shared": true
+    },
+    {
+      "socket": "10.0.0.2",
+      "headers": {
+        "x-real-ip": "198.51.100.7"
+      },
+      "env": {
+        "SNARE_TRAPS_CLIENT_IP_HEADER": "x-real-ip",
+        "SNARE_TRAPS_TRUSTED_PROXIES": "10.0.0.0/8"
+      },
+      "ip": "198.51.100.7",
+      "shared": false
+    },
+    {
+      "socket": "10.0.0.2",
+      "headers": {
+        "x-real-ip": "unknown"
+      },
+      "env": {
+        "SNARE_TRAPS_CLIENT_IP_HEADER": "x-real-ip",
+        "SNARE_TRAPS_TRUSTED_PROXIES": "10.0.0.0/8"
+      },
+      "ip": "10.0.0.2",
+      "shared": true
+    },
+    {
+      "socket": "10.0.0.2",
+      "headers": {
+        "x-real-ip": "198.51.100.7:443"
+      },
+      "env": {
+        "SNARE_TRAPS_CLIENT_IP_HEADER": "x-real-ip",
+        "SNARE_TRAPS_TRUSTED_PROXIES": "10.0.0.0/8"
+      },
+      "ip": "10.0.0.2",
+      "shared": true
+    },
+    {
+      "socket": "10.0.0.2",
+      "headers": {
+        "x-forwarded-for": "10.0.0.9"
+      },
+      "env": {
+        "SNARE_TRAPS_CLIENT_IP_HEADER": "x-forwarded-for",
+        "SNARE_TRAPS_TRUSTED_PROXIES": "10.0.0.0/8"
+      },
+      "ip": "10.0.0.2",
+      "shared": true
+    },
+    {
+      "socket": "10.0.0.2",
+      "headers": {
+        "x-forwarded-for": "10.0.0.8, 10.0.0.9"
+      },
+      "env": {
+        "SNARE_TRAPS_CLIENT_IP_HEADER": "x-forwarded-for",
+        "SNARE_TRAPS_TRUSTED_PROXIES": "10.0.0.0/8"
+      },
+      "ip": "10.0.0.2",
+      "shared": true
+    },
+    {
+      "socket": null,
+      "headers": {
+        "x-forwarded-for": "198.51.100.7"
+      },
+      "env": {
+        "SNARE_TRAPS_CLIENT_IP_HEADER": "x-forwarded-for",
+        "SNARE_TRAPS_PLATFORM": "vercel"
+      },
+      "ip": "198.51.100.7",
+      "shared": false
+    },
+    {
+      "socket": null,
+      "headers": {
+        "x-forwarded-for": "198.51.100.7"
+      },
+      "env": {
+        "SNARE_TRAPS_CLIENT_IP_HEADER": "x-forwarded-for",
+        "SNARE_TRAPS_PLATFORM": "netlify"
+      },
+      "ip": null,
+      "shared": true
+    },
+    {
+      "socket": null,
+      "headers": {
+        "cf-connecting-ip": "::ffff:198.51.100.7"
+      },
+      "env": {
+        "SNARE_TRAPS_CLIENT_IP_HEADER": "cf-connecting-ip",
+        "SNARE_TRAPS_PLATFORM": "cloudflare"
+      },
+      "ip": null,
+      "shared": true
+    },
+    {
+      "socket": null,
+      "headers": {
+        "x-real-ip": "198.51.100.7"
+      },
+      "env": {
+        "SNARE_TRAPS_CLIENT_IP_HEADER": "cookie",
+        "SNARE_TRAPS_TRUSTED_PROXIES": "10.0.0.0/8"
+      },
+      "ip": null,
+      "shared": true
+    },
+    {
+      "socket": null,
+      "headers": {
+        "x-real-ip": "198.51.100.7"
+      },
+      "env": {
+        "SNARE_TRAPS_CLIENT_IP_HEADER": "x-real-ip",
+        "SNARE_TRAPS_TRUSTED_PROXIES": "platform"
+      },
+      "ip": null,
+      "shared": true
+    },
+    {
+      "socket": "127.0.0.1",
+      "headers": {
+        "x-forwarded-for": "198.51.100.7"
+      },
+      "env": {
+        "SNARE_TRAPS_CLIENT_IP_HEADER": "x-forwarded-for",
+        "SNARE_TRAPS_TRUSTED_PROXIES": "127.0.0.1"
+      },
+      "ip": "198.51.100.7",
+      "shared": false
+    },
+    {
+      "socket": null,
+      "headers": {
+        "x-real-ip": "6.6.6.6"
+      },
+      "env": {
+        "SNARE_TRAPS_CLIENT_IP_HEADER": "x-real-ip",
+        "SNARE_TRAPS_PLATFORM": "netlify",
+        "SNARE_TRAPS_TRUSTED_PROXIES": "10.0.0.0/8"
+      },
+      "ip": null,
+      "shared": true
+    },
+    {
+      "socket": "10.0.0.2",
+      "headers": {
+        "x-forwarded-for": "203.0.113.1, 198.51.100.7, 10.0.0.9"
+      },
+      "env": {
+        "SNARE_TRAPS_CLIENT_IP_HEADER": "x-forwarded-for",
+        "SNARE_TRAPS_TRUSTED_PROXIES": "10.0.0.0/8"
+      },
+      "ip": "198.51.100.7",
+      "shared": false
+    },
+    {
+      "socket": "10.0.0.2",
+      "headers": {
+        "x-forwarded-for": "::FFFF:198.51.100.7"
+      },
+      "env": {
+        "SNARE_TRAPS_CLIENT_IP_HEADER": "x-forwarded-for",
+        "SNARE_TRAPS_TRUSTED_PROXIES": "10.0.0.0/8"
+      },
+      "ip": "198.51.100.7",
+      "shared": false
+    },
+    {
+      "socket": "203.0.113.9",
+      "headers": {
+        "x-forwarded-for": "6.6.6.6"
+      },
+      "env": {
+        "SNARE_TRAPS_CLIENT_IP_HEADER": "x-forwarded-for",
+        "SNARE_TRAPS_PLATFORM": "vercel",
+        "SNARE_TRAPS_TRUSTED_PROXIES": "10.0.0.0/8"
+      },
+      "ip": "203.0.113.9",
+      "shared": true
+    },
+    {
+      "socket": null,
+      "headers": {
+        "cf-connecting-ip": "198.51.100.7"
+      },
+      "env": {
+        "SNARE_TRAPS_CLIENT_IP_HEADER": "cf-connecting-ip",
+        "SNARE_TRAPS_PLATFORM": "cloudflare"
+      },
+      "ip": null,
+      "shared": true
+    },
+    {
+      "socket": "10.0.0.2",
+      "headers": {
+        "cf-connecting-ip": "198.51.100.7"
+      },
+      "env": {
+        "SNARE_TRAPS_CLIENT_IP_HEADER": "cf-connecting-ip",
+        "SNARE_TRAPS_PLATFORM": "cloudflare",
+        "SNARE_TRAPS_TRUSTED_PROXIES": "10.0.0.0/8"
+      },
+      "ip": "198.51.100.7",
+      "shared": false
+    },
+    {
+      "socket": "203.0.113.7",
+      "headers": {},
+      "env": {},
+      "ip": "203.0.113.7",
+      "shared": false
+    }
+  ],
+  "records": [
+    {
+      "id": "870299",
+      "title": "pilot north",
+      "created_at": "2025-01-15T00:00:00.000Z"
+    },
+    {
+      "id": "380924",
+      "title": "north export",
+      "created_at": "2025-02-13T00:00:00.000Z"
+    },
+    {
+      "id": "194846",
+      "title": "pilot invoice",
+      "created_at": "2025-04-19T00:00:00.000Z"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+Snare
+Copyright 2026 Snare AI
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Snare runs third-party open-source tools as separate programs, unmodified, including Gitleaks, OSV-Scanner, Trivy,
+Nuclei, e2e, k6 and Supabase's database linter. Each is distributed under its own licence by its own authors and
+is not part of this product's source code.
+
+The SARIF writer in scanner/src/snare_scanner/local_report.py follows the design of the SARIF writer in Snare's deep scan
+(Apache-2.0): the severity to level and security-severity maps, and the SECURITY.md anchor for findings with no file.
+
+Snare's deep scan lives in its own repository (snare-deep-scan), with its own LICENSE, NOTICE and list of changes. This package
+does not carry it: Snare installs it on your machine only after you say yes (snare scan --deep), pinned by commit and SHA-256.
+It runs its tools in its own sandbox image, which bundles third-party tools under their own licences, including Caido, a proxy
+whose CLI is free to use but not open source. Snare does not distribute that image or Caido. The deep scan's Python dependencies
+are installed from PyPI on your machine, under their own licences (cvss is LGPL-3.0-or-later; certifi and tqdm are MPL-2.0).

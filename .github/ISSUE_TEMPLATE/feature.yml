@@ -1,0 +1,63 @@
+name: Feature request
+description: A change to a command, a setting, a trap, the MCP tools or a file Snare writes.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **A proposed interface and its trade-offs are required.** A request without a proposed command, setting or file format, its upsides and its downsides may be closed.
+
+        Want to build it yourself? Wait until a maintainer agrees on the approach here before opening a pull request. See CONTRIBUTING.md.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What you are trying to do, and where Snare stops you today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed interface
+      description: How the command line, the setting, the snare.traps.toml entry, the MCP tool or the output would look with the change.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: upsides
+    attributes:
+      label: Upsides
+      description: What the change makes possible or easier, and for whom.
+    validations:
+      required: true
+  - type: textarea
+    id: downsides
+    attributes:
+      label: Downsides
+      description: What it costs. New surface, breaking changes, more alerts on real users or good bots, maintenance. "None" is not an answer.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives
+      description: Other ways to get there, including what you do today.
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Which surface
+      multiple: true
+      options:
+        - snare command or flags
+        - traps runtime
+        - snare.traps.toml or another file format
+        - environment settings
+        - MCP tools or skills
+        - report or exit codes
+        - docs only
+  - type: checkboxes
+    id: breaking
+    attributes:
+      label: Compatibility
+      options:
+        - label: This changes or removes something that exists today.

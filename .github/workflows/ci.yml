@@ -1,0 +1,64 @@
+# Tests for every part of Snare on each pull request and each push to main. It uses no secret, and every action is pinned by commit SHA.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  node:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.12.19"
+      - name: The snare command
+        working-directory: plugin/cli
+        run: node --test
+      - name: The MCP server
+        run: node --test plugin/mcp/*.test.mjs
+      - name: The Claude Code plugin hooks
+        run: node --test plugin/claude-code/hooks/*.test.mjs
+      - name: The traps runtime (Node)
+        run: node --test runtime/node/*.test.mjs
+      - name: The benchmark harness (Node)
+        working-directory: bench
+        run: node --test
+
+  python:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.12.19"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - name: The engine
+        working-directory: scanner
+        run: uv run pytest -q
+      - name: The benchmark harness (Python)
+        working-directory: bench
+        run: uv run pytest -q
+      - name: The traps runtime (Python)
+        working-directory: runtime/python
+        run: uv run --no-project --python 3.12 --with pytest pytest -q

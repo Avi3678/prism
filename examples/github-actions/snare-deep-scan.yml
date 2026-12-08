@@ -1,0 +1,88 @@
+# Optional hardening. Start with snare-drill.yml (the traps drill); this file is for the deep scan only.
+# Example: run Snare's deep scan (an AI attacker against your running app) by hand, from the Actions tab. It is never started by a pull request, because every run costs model money.
+# NEVER RUN FOR REAL: this file and the deep scan were tested with stand-ins only, so expect to fix things on the first run.
+# Copy it to .github/workflows/snare-deep-scan.yml in your app's repository and change the lines marked CHANGE.
+# The cost cap is SNARE_ATTACKER_BUDGET_USD below (2 dollars when you set none, 50 at most). A budget_usd under [pentest] in your committed
+# snare.scope.toml can only lower it, never raise it.
+# What it sends: your app's pages and answers go to your model provider (and a filtered copy of your source, only if you add SNARE_ATTACKER_SOURCE: "yes").
+# It gets no test password. On Linux the attacker's container may not reach an app that listens only on 127.0.0.1.
+name: snare-deep-scan
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: snare-deep-scan
+  cancel-in-progress: false
+
+jobs:
+  attack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      SNARE_MODEL_PROVIDER: openrouter # CHANGE: openrouter or anthropic, with the matching key below
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      SNARE_ATTACKER_BUDGET_USD: "2" # CHANGE: the most one run may spend at your model provider, in US dollars
+      SNARE_ATTACKER_INPUT_USD_PER_MTOK: "" # CHANGE: your model's input price, US dollars per million tokens. Empty: the attacker does not start
+      SNARE_ATTACKER_OUTPUT_USD_PER_MTOK: "" # CHANGE: your model's output price, same unit. The cap is only as right as these two
+    steps:
+      - name: Check out the app
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.12.19"
+
+      - name: Get Snare # CHANGE: your copy of Snare, at a fixed commit
+        run: |
+          git clone https://github.com/OWNER/snare "$RUNNER_TEMP/snare"
+          git -C "$RUNNER_TEMP/snare" checkout COMMIT_SHA
+          npm install --global "$RUNNER_TEMP/snare/plugin/cli"
+
+      - name: Start the app # CHANGE: your install, build, seed and start commands, and the address
+        run: |
+          npm ci
+          npm run build
+          (npm start > "$RUNNER_TEMP/app.log" 2>&1 &)
+          for i in $(seq 1 60); do curl -fsS -o /dev/null http://localhost:3000 && break; sleep 2; done
+
+      - name: Run the deep scan # CHANGE: the address, in --url
+        id: snare
+        run: |
+          set +e
+          # --install --yes installs the deep scan (pinned by commit and SHA-256) and pulls the pentesting engine's sandbox image, because this run is the yes. A scan with no install is never started here.
+          snare scan --deep --install --yes --url http://localhost:3000
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Show the verdict in the job summary
+        if: always()
+        run: |
+          if [ -f .snare/report/summary.md ]; then
+            cat .snare/report/summary.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Snare wrote no report, so nothing was checked." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Say how it ended
+        if: always()
+        env:
+          CODE: ${{ steps.snare.outputs.code }}
+        run: |
+          # With this lane alone the verdict is HOLD or INCOMPLETE, never CLEAR: an attacker that reports nothing is not proof.
+          case "$CODE" in
+            0) exit 0 ;;
+            3) echo "::warning::INCOMPLETE: this is not a clean result. Read what was and was not checked in the job summary." ;;
+            1) echo "::error::HOLD: read the findings in the job summary."; exit 1 ;;
+            *) echo "::error::Snare did not run, so nothing was checked."; exit 1 ;;
+          esac

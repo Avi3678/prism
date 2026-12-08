@@ -1,0 +1,6 @@
+node_modules/
+.next/
+next-env.d.ts
+snare-traps/
+snare.traps.toml
+snare.traps.gitleaks.toml
