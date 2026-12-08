@@ -48,12 +48,16 @@ ordinary change you review. Blocking is off by default.
 
 Snare needs Node.js 22.22.3 or newer (or 24.8 or newer) and [uv](https://docs.astral.sh/uv/).
 
-Once published, `npx snare-security init` will set it up with no install. Today, install it from a clone of this repository (or
-from a release tarball, after checking its `SHA256SUMS`):
+Run this in your app's folder, with no install:
 
 ```bash
-git clone https://github.com/Avi3678/snare
-npm install --global ./snare/plugin/cli
+npx snare-security init
+```
+
+Or install the command once and keep it:
+
+```bash
+npm install --global snare-security
 snare try --traps     # plant traps in a bundled sample app, check them, trip one, and read the alert
 ```
 
@@ -109,6 +113,12 @@ same words always do the same thing. It prints how it read them and the command,
 
 Nothing typed in words reaches a remote address, adds a target or turns blocking on.
 
+## Saved exploits
+
+| Part | What it does |
+| --- | --- |
+| Committed exploits | `snare exploit save` keeps an attack Snare replayed as a file in `exploits/`. `snare attack` and `snare check` replay it with no Snare model call, and the replay needs no browser engine; a setup error never reads as blocked. Attack requests are GET, plus prompts to your own chat route. A file edited to check less is not detected, so review it like a test. [Details](docs/self-host.md#saved-exploits-an-attack-that-worked-kept-as-a-test). |
+
 ## Trap kinds
 
 | Kind | Fires when | Level | Status |
@@ -135,12 +145,6 @@ acts only on bait or credential alerts; on a shared address it blocks only the h
 a crawler is. In our measurement ([`bench/deception/results/2026-12-04`](bench/deception/results/2026-12-04)):
 63 scripted journeys through seven sample apps raised no alert, and
 2,100 scanner-style requests raised no bait or credential alert (21 were logged as probes).
-
-## Saved exploits
-
-| Part | What it does |
-| --- | --- |
-| Committed exploits | `snare exploit save` keeps an attack Snare replayed as a file in `exploits/`. `snare attack` and `snare check` replay it with no Snare model call, and the replay needs no browser engine; a setup error never reads as blocked. Attack requests are GET, plus prompts to your own chat route. A file edited to check less is not detected, so review it like a test. [Details](docs/self-host.md#saved-exploits-an-attack-that-worked-kept-as-a-test). |
 
 ## Alerts
 

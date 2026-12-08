@@ -41,9 +41,9 @@ test("staging refuses a folder that holds anything but an earlier staged package
   assert.equal(stage(out), out); // staging again into the same folder is fine
 });
 
-test("the source package stays private, so it is never published without its engine", () => {
+test("the package is public on npm and ships no engine (the deep scan installs on demand)", () => {
   const pkg = JSON.parse(readFileSync(path.join(here, "package.json"), "utf8"));
-  assert.equal(pkg.private, true);
+  assert.notEqual(pkg.private, true);
   assert.equal(pkg.license, "Apache-2.0");
 });
 

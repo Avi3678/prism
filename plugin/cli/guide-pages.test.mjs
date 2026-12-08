@@ -107,10 +107,10 @@ test("the guide has the fifteen pages, in order", () => {
     "lane-scanners", "lane-abuse", "verdict", "rerun", "traps", "ci", "self-host", "faq"]);
 });
 
-test("quick start leads with the coding agent, and names npx snare-security only as once published", () => {
+test("quick start leads with the coding agent, and names npx snare-security as the install line", () => {
   const md = bySlug["quick-start"].markdown;
   const agent = md.indexOf("protect this app"), first = md.search(/```bash\n/);
   assert.ok(agent > 0 && agent < first, "the plain-English request comes before any command");
-  for (const m of md.matchAll(/npx snare-security/g)) assert.match(md.slice(Math.max(0, m.index - 40), m.index), /once published/i);
+  assert.match(md, /npx snare-security init/);
   assert.doesNotMatch(md, /snare-deep-scan|deep_scan/i);
 });

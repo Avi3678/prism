@@ -14,7 +14,7 @@ protect this app
 
 The agent asks you first, then runs `snare protect`: it maps your routes, sign-in, admin area, config files and CI workflows, writes a list of weak points with no model (`.snare/weak-points.md`), plans and installs the traps that fit, and prints the wiring. The agent applies the wiring and the fixes, then runs `snare drill`, which starts a sandbox copy of your app on this machine, sends one harmless request to each trap and checks that each alert arrived. Later, ask it "what fired this week?": it reads `snare traps alerts` and changes nothing without your yes.
 
-To give your coding agent Snare's skills, run `snare setup`: it registers them with Claude Code, Codex and Cursor and shows every change first. The MCP tools are coming soon. Once published, `npx snare-security init` will set Snare up with no install; today, [install the command](install.md) from a copy of the repository or the tarball you were given.
+To give your coding agent Snare's skills, run `snare setup`: it registers them with Claude Code, Codex and Cursor and shows every change first. The MCP tools are coming soon. Run `npx snare-security init` in your app's folder to set Snare up with no install, or [install the command](install.md) to keep it.
 
 By hand, the same flow is:
 

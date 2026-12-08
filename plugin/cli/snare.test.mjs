@@ -104,10 +104,10 @@ test("main routes each command and prints the agent instruction block", () => {
 
 test("package.json ships every module the command imports", () => {
   const pkg = JSON.parse(readFileSync(path.join(here, "package.json"), "utf8"));
-  for (const f of ["snare.mjs", "attack.mjs", "scaffold.mjs", "setup.mjs", "ask.mjs", "envfile.mjs", "harness.mjs", "login.mjs", "doctor.mjs", "names.mjs", "home.mjs", "try.mjs", "try-traps.mjs", "starters", "engine"]) {
+  for (const f of ["snare.mjs", "attack.mjs", "scaffold.mjs", "setup.mjs", "ask.mjs", "envfile.mjs", "harness.mjs", "login.mjs", "doctor.mjs", "names.mjs", "home.mjs", "try.mjs", "try-traps.mjs", "starters"]) {
     assert.ok(pkg.files.includes(f), f);
   }
-  assert.equal(pkg.private, true);
+  assert.notEqual(pkg.private, true);
   assert.equal(pkg.license, "Apache-2.0");
 });
 
