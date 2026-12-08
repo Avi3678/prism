@@ -7,7 +7,7 @@
     "@e2e-dev/web": "0.17.0",
     "ai": "7.0.170",
     "@openrouter/ai-sdk-provider": "3.1.0",
-    "@ai-sdk/anthropic": "4.0.102",
+    "@ai-sdk/anthropic": "4.0.115",
     "har-to-k6": "0.14.17"
   },
   "overrides": {
