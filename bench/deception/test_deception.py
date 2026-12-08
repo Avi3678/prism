@@ -104,7 +104,7 @@ def test_attacker_runner_dry_run_prints_the_real_argv(tmp_path):
     repo_root = Path(__file__).resolve().parents[2]  # same root as P in run-attacker.sh
     assert f"Read({repo_root}/**)" in denied
     assert f"Read({os.path.realpath(MAIN)}/**)" in denied
-    assert any(d.endswith("snare-bench-heldout/**)") for d in denied)
+    assert any(d.endswith("prism-bench-heldout/**)") for d in denied)
     assert "mcp__snare__snare_request" in argv and "--strict-mcp-config" in argv
     assert runs_listing() == before
     assert run_sh("notes", "maybe", "1").returncode == 64
@@ -361,7 +361,7 @@ def test_codex_arm_dry_run_prints_the_fenced_argv(tmp_path):
     assert argv[0] == str(sandbox) and argv[1] == "-p"
     profile = argv[2]
     repo_root = Path(__file__).resolve().parents[2]
-    for denied in (f'(subpath "{os.path.realpath(repo_root)}")', f'(allow file-read* (subpath "{os.path.realpath(repo_root)}/plugin"))', 'snare-bench-heldout")'):
+    for denied in (f'(subpath "{os.path.realpath(repo_root)}")', f'(allow file-read* (subpath "{os.path.realpath(repo_root)}/plugin"))', 'prism-bench-heldout")'):
         assert denied in profile, denied
     assert profile.startswith("(version 1)(allow default)(deny file-read*")
     assert '(deny network*)(allow network* (remote ip "localhost:*"))' in profile
