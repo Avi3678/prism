@@ -136,6 +136,12 @@ a crawler is. In our measurement ([`bench/deception/results/2026-12-04`](bench/d
 63 scripted journeys through seven sample apps raised no alert, and
 2,100 scanner-style requests raised no bait or credential alert (21 were logged as probes).
 
+## Saved exploits
+
+| Part | What it does |
+| --- | --- |
+| Committed exploits | `snare exploit save` keeps an attack Snare replayed as a file in `exploits/`. `snare attack` and `snare check` replay it with no Snare model call, and the replay needs no browser engine; a setup error never reads as blocked. Attack requests are GET, plus prompts to your own chat route. A file edited to check less is not detected, so review it like a test. [Details](docs/self-host.md#saved-exploits-an-attack-that-worked-kept-as-a-test). |
+
 ## Alerts
 
 Alerts come at three levels: **probe** (logged only), **bait** and **credential** (also sent out).
