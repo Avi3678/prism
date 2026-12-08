@@ -12,6 +12,10 @@ the package tarball and its SHA-256 sums. Snare is not published to npm.
 - The deep scan (the optional AI attacker) is no longer in this repository or the package: `snare scan --deep --install` installs it after a yes, pinned by commit and SHA-256. It is not published yet.
 - Repository: the README leads with the flow and the trap kinds, a top-level `skills/` folder for `npx skills add Avi3678/snare`, SECURITY.md sets out the trust model, and a release workflow for npm trusted publishing that stays off until it is set up.
 
+## 0.2.1
+
+- Fixed: `npx snare-security init` and the other commands failed after install, because the package shipped without the engine folder and the MCP files it imports. The published package is now the full bundle that `plugin/cli/pack.mjs` builds.
+
 ## 0.2.0
 
 The first public release.

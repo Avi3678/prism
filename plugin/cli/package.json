@@ -1,6 +1,6 @@
 {
   "name": "snare-security",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Open-source traps and tripwires for web apps: decoys and honey credentials that tell you and your coding agent when someone touches them.",
   "type": "module",
   "bin": {
